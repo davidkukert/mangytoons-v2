@@ -37,14 +37,15 @@ func TestBucket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := SavePage(context.Background(), s, picture(t, 8, 12))
-	if err != nil || p.Width != 8 || p.Height != 12 {
-		t.Fatal(p, err)
+	pages, err := SavePage(context.Background(), s, picture(t, 8, 12))
+	if err != nil || len(pages) != 1 || pages[0].Width != 8 || pages[0].Height != 12 {
+		t.Fatal(pages, err)
 	}
+	p := pages[0]
 	if err := s.Delete(context.Background(), p.Key); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != "PUT /obras/"+p.Key+" image/png "+forever || !strings.HasPrefix(got[1], "DELETE /obras/"+p.Key) {
+	if len(got) != 2 || got[0] != "PUT /obras/"+p.Key+" image/webp "+forever || !strings.HasPrefix(got[1], "DELETE /obras/"+p.Key) {
 		t.Fatal(got)
 	}
 }
@@ -55,7 +56,7 @@ func TestFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := SaveCover(context.Background(), s, picture(t, 1000, 1400))
+	base, err := SaveCover(context.Background(), s, picture(t, 400, 560))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,9 +65,9 @@ func TestFolder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c, _, err := image.DecodeConfig(f)
+		c, format, err := image.DecodeConfig(f)
 		f.Close()
-		if err != nil || c.Width != min(w, 1000) { // uma capa menor não é ampliada
+		if err != nil || format != "webp" || c.Width != min(w, 400) { // uma capa menor não é ampliada
 			t.Fatal(c.Width, err)
 		}
 	}
@@ -86,10 +87,17 @@ func TestFolder(t *testing.T) {
 }
 
 func TestRefused(t *testing.T) {
-	for name, body := range map[string][]byte{"texto": []byte("<svg/>"), "enorme": picture(t, 30_001, 1), "vazio": nil} {
+	for name, body := range map[string][]byte{"texto": []byte("<svg/>"), "enorme": picture(t, 30_001, 1), "pesada": picture(t, 6000, 6000), "larga": picture(t, 16_384, 1), "cortada": picture(t, 90, 90)[:60], "vazio": nil} {
 		var refused ErrImage
 		if _, err := SavePage(context.Background(), dir(t.TempDir()), body); !errors.As(err, &refused) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// As capas enviadas antes do WebP continuam abrindo e sendo apagadas.
+func TestOldCover(t *testing.T) {
+	if got := CoverKey("capas/abc", 320); got != "capas/abc-320.jpeg" {
+		t.Error(got)
 	}
 }

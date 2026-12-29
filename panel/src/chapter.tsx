@@ -75,8 +75,8 @@ function Pages({ chapter, saved, reload }: { chapter: Chapter; saved: Page[]; re
       setSending({ done: i, total: files.length });
       try {
         if (file.size > 20 << 20) throw new Error("o arquivo passa de 20 MB");
-        const page = await api<Page>("POST", `/capitulos/${chapter.id}/paginas`, file);
-        setPages((p) => [...p, page]);
+        const added = await api<Page[]>("POST", `/capitulos/${chapter.id}/paginas`, file);
+        setPages((p) => [...p, ...added]);
       } catch (e) {
         errors.push(`${file.name}: ${(e as Error).message}`);
       }
@@ -100,7 +100,7 @@ function Pages({ chapter, saved, reload }: { chapter: Chapter; saved: Page[]; re
     <label className={`drop${over ? " over" : ""}`} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}>
       <strong>{sending ? `Enviando ${sending.done + 1} de ${sending.total}…` : "Escolha as páginas ou solte aqui"}</strong>
-      <span className="soft">JPEG, PNG ou WebP, até 20 MB cada. Entram na ordem dos nomes dos arquivos.</span>
+      <span className="soft">JPEG, PNG ou WebP, até 20 MB cada. O site converte para WebP e otimiza. Entram na ordem dos nomes dos arquivos.</span>
       {sending && <progress max={sending.total} value={sending.done} />}
       <input className="sr" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={!!sending} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
     </label>
