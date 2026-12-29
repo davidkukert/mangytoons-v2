@@ -192,7 +192,13 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		images += " " + s.cfg.MediaURL
 	}
 	csp := "default-src 'self'; img-src " + images + "; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " + s.issuer
+	scheme, host, _ := strings.Cut(s.cfg.AppURL, "://")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// O login volta sempre para o endereço principal, onde o cookie criado no www não existe.
+		if r.Host == "www."+host {
+			http.Redirect(w, r, scheme+"://"+host+r.URL.RequestURI(), http.StatusPermanentRedirect)
+			return
+		}
 		h := w.Header()
 		if r.URL.Path == "/static/unpack.js" { // o único que roda WebAssembly; um worker segue a política da própria resposta
 			h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'")
