@@ -30,12 +30,13 @@ type Work struct {
 	Published bool       `json:"published"`
 	Cover     string     `json:"cover"`
 	Genres    []string   `json:"genres"`
-	Chapters  int        `json:"chapters"` // publicados
-	Latest    *string    `json:"latest"`   // número do último publicado
+	MangaDex  string     `json:"mangadex" db:"mangadex"` // id de lá, quando os dados foram importados
+	Chapters  int        `json:"chapters"`               // publicados
+	Latest    *string    `json:"latest"`                 // número do último publicado
 	LatestAt  *time.Time `json:"latestAt"`
 }
 
-const workFrom = `w.id::text, w.slug, w.title, w.alt_titles, w.synopsis, w.author, w.artist, w.kind, w.status, w.direction, w.adult, w.published, w.cover,
+const workFrom = `w.id::text, w.slug, w.title, w.alt_titles, w.synopsis, w.author, w.artist, w.kind, w.status, w.direction, w.adult, w.published, w.cover, w.mangadex,
 	ARRAY(SELECT g.name FROM work_genres wg JOIN genres g ON g.slug = wg.genre WHERE wg.work_id = w.id ORDER BY g.name) AS genres,
 	n.chapters, l.latest, n.latest_at
 	FROM works w
@@ -84,7 +85,19 @@ func (s *Store) Slugs(ctx context.Context) ([]string, error) {
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// SaveWork cria a obra quando w.ID está vazio. A capa muda só por SetCover.
+// Imported diz quais ids do MangaDex já viraram obra: id de lá → id daqui.
+func (s *Store) Imported(ctx context.Context, ids []string) (map[string]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT mangadex, id::text FROM works WHERE mangadex <> '' AND mangadex = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	var from, to string
+	_, err = pgx.ForEachRow(rows, []any{&from, &to}, func() error { out[from] = to; return nil })
+	return out, err
+}
+
+// SaveWork cria a obra quando w.ID está vazio. A capa muda só por SetCover, e a origem não muda depois.
 func (s *Store) SaveWork(ctx context.Context, w Work) (id string, err error) {
 	if w.AltTitles == nil {
 		w.AltTitles = []string{}
@@ -93,8 +106,8 @@ func (s *Store) SaveWork(ctx context.Context, w Work) (id string, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		args := []any{w.Slug, w.Title, w.AltTitles, w.Synopsis, w.Author, w.Artist, w.Kind, w.Status, w.Direction, w.Adult, w.Published, search}
 		if w.ID == "" {
-			err = tx.QueryRow(ctx, `INSERT INTO works (slug, title, alt_titles, synopsis, author, artist, kind, status, direction, adult, published, search_text)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id::text`, args...).Scan(&id)
+			err = tx.QueryRow(ctx, `INSERT INTO works (slug, title, alt_titles, synopsis, author, artist, kind, status, direction, adult, published, search_text, mangadex)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id::text`, append(args, w.MangaDex)...).Scan(&id)
 		} else {
 			err = tx.QueryRow(ctx, `UPDATE works SET slug = $1, title = $2, alt_titles = $3, synopsis = $4, author = $5, artist = $6, kind = $7, status = $8,
 				direction = $9, adult = $10, published = $11, search_text = $12, updated_at = now() WHERE id = $13 RETURNING id::text`, append(args, w.ID)...).Scan(&id)

@@ -1,5 +1,6 @@
 export type Group = { id: string; name: string; description: string; link: string; active: boolean; works: number; members: number };
-export type Me = { name: string; edit: boolean; moderate: boolean; groups: Group[] };
+export type Me = { name: string; edit: boolean; moderate: boolean; translate: boolean; groups: Group[] };
+export type Hit = { id: string; title: string; label: string; thumb: string; portuguese: boolean; workId: string };
 export type Work = {
   id: string; slug: string; title: string; altTitles: string[]; synopsis: string; author: string; artist: string;
   kind: string; status: string; direction: string; adult: boolean; published: boolean; genres: string[];
