@@ -253,6 +253,32 @@ func TestPanelAccess(t *testing.T) {
 	s.get("editor", "/", 200) // o site segue no ar
 }
 
+func TestMarkers(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	group := s.api("editor", "POST", "/grupos", map[string]any{"name": "Lua", "active": true}, 200)["id"].(string)
+	w := s.work("Obra", nil)
+	c := s.chapter(w, "1", 1, past())
+	for _, path := range []string{"/obras/obra", "/obras/obra/1"} {
+		if page := s.get("", path, 200); strings.Contains(page, `class="tag`) {
+			t.Error(path, "marcou um capítulo sem grupo nem IA")
+		}
+	}
+	s.api("editor", "PUT", "/capitulos/"+c, map[string]any{"number": "1", "publishedAt": past(), "groupId": group, "ai": true}, 200)
+	if ai := s.api("editor", "GET", "/capitulos/"+c, nil, 200)["chapter"].(map[string]any)["ai"]; ai != true {
+		t.Error("o painel não guardou a marca de IA:", ai)
+	}
+	for _, path := range []string{"/obras/obra", "/obras/obra/1"} {
+		if page := s.get("", path, 200); !strings.Contains(page, `class="tag" href="/grupos/lua"`) || !strings.Contains(page, `class="tag ai"`) {
+			t.Error(path, "não mostra os marcadores")
+		}
+	}
+	draft := s.api("editor", "POST", "/obras/"+w+"/capitulos", map[string]any{"number": "2", "ai": true}, 200)["id"].(string)
+	if ai := s.text(`SELECT ai::text FROM chapters WHERE id = $1`, draft); ai != "true" {
+		t.Error("o capítulo novo perdeu a marca de IA")
+	}
+}
+
 func TestPages(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)

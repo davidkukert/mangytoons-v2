@@ -305,7 +305,7 @@ func (s *Server) apiSaveChapter(v *staff) (any, error) {
 		return nil, err
 	}
 	c.Number = strings.ReplaceAll(strings.TrimSpace(in.Number), ",", ".")
-	c.Title, c.PublishedAt, c.GroupID = strings.TrimSpace(in.Title), in.PublishedAt, in.GroupID
+	c.Title, c.PublishedAt, c.GroupID, c.AI = strings.TrimSpace(in.Title), in.PublishedAt, in.GroupID, in.AI
 	switch {
 	case !numberRe.MatchString(c.Number):
 		return nil, bad("O número deve ser como 12 ou 12.5.")

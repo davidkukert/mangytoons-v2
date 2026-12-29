@@ -11,7 +11,7 @@
 <div class="reader" data-chapter="{{$c.ID}}" data-start="{{.Data.Start}}" data-direction="{{$w.Direction}}" data-track="{{if .User}}1{{end}}"{{with .Data.Next}} data-next="/obras/{{$w.Slug}}/{{.}}"{{end}}{{with .Data.Prev}} data-prev="/obras/{{$w.Slug}}/{{.}}"{{end}}>
 <div class="bar">
   <a class="leave" href="/obras/{{$w.Slug}}" aria-label="Voltar para {{$w.Title}}">{{template "icon" "back"}}</a>
-  <div><p>{{$w.Title}}</p><h1>Capítulo {{$c.Number}}{{with $c.Title}}: {{.}}{{end}}</h1></div>
+  <div><p>{{if $c.AI}}<span class="tag ai" title="Traduzido com IA"><span class="sr">Traduzido com </span>IA</span> {{end}}{{$w.Title}}</p><h1>Capítulo {{$c.Number}}{{with $c.Title}}: {{.}}{{end}}</h1></div>
   <button class="button quiet small" type="button" data-mode hidden></button>
   <label class="jump"><span class="sr">Ir para o capítulo</span><select data-jump>{{range .Data.Chapters}}<option value="/obras/{{$w.Slug}}/{{.Number}}"{{if eq .ID $c.ID}} selected{{end}}>Cap. {{.Number}}</option>{{end}}</select></label>
 </div>
@@ -20,7 +20,7 @@
 </div>
 <div class="wrap narrow">
 <nav class="pager" aria-label="Capítulos">{{with .Data.Prev}}<a class="button quiet" href="/obras/{{$w.Slug}}/{{.}}">Capítulo {{.}}</a>{{end}}{{if .Data.Next}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Next}}">Próximo: capítulo {{.Data.Next}}</a>{{else}}<a class="button quiet" href="/obras/{{$w.Slug}}">Você está em dia. Voltar à obra</a>{{end}}</nav>
-{{if $c.GroupSlug}}<p class="soft center">Traduzido por <a href="/grupos/{{$c.GroupSlug}}">{{$c.GroupName}}</a></p>{{end}}
+{{if or $c.GroupSlug $c.AI}}<p class="credits">{{if $c.GroupSlug}}<a class="tag" href="/grupos/{{$c.GroupSlug}}">Traduzido por {{$c.GroupName}}</a>{{end}}{{if $c.AI}}<span class="tag ai">Traduzido com IA</span>{{end}}</p>{{end}}
 <section class="comments" id="comentarios"><h2 data-jp="コメント">Comentários <span class="soft">{{.Data.Total}}</span></h2>
 {{if not .User}}<p><a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para comentar</a></p>
 {{else if not .User.Nick}}<p>Para comentar, <a href="/conta?volta={{.Path}}">escolha um apelido</a>.</p>
