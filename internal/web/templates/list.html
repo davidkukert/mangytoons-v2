@@ -1,0 +1,13 @@
+{{define "main"}}{{$l := .Data.List}}<div class="wrap"><p class="over">Lista{{if $l.Nick}} de {{$l.Nick}}{{end}}</p><h1>{{$l.Title}}</h1>
+{{with $l.Description}}<p class="synopsis">{{.}}</p>{{end}}
+{{if .Data.Mine}}{{if $l.Hidden}}<p>A moderação tirou esta lista do ar. Só você a vê.</p>{{end}}
+<details class="box"><summary>Editar lista</summary>
+<form class="stack" method="post" action="/listas/{{$l.ID}}"><input type="hidden" name="volta" value="{{.Path}}">
+<label>Nome<input name="titulo" value="{{$l.Title}}" maxlength="80" required></label><label>Descrição<textarea name="descricao" rows="2" maxlength="500">{{$l.Description}}</textarea></label>
+{{if .User.Nick}}<label class="check"><input type="checkbox" name="publica" value="1"{{if $l.Public}} checked{{end}}>Pública: todos podem ver, com o seu apelido</label>{{else}}<p class="soft">Para publicar, <a href="/conta?volta={{.Path}}">escolha um apelido</a>.</p>{{end}}
+<button class="button">Salvar</button></form>
+{{if .Data.Works}}<ul class="plain">{{range .Data.Works}}<li><form method="post" action="/listas/{{$l.ID}}/tirar"><input type="hidden" name="obra" value="{{.ID}}">{{.Title}} <button class="link" aria-label="Tirar {{.Title}} da lista">Tirar</button></form></li>{{end}}</ul>{{end}}
+<form method="post" action="/listas/{{$l.ID}}/apagar" data-confirm="Apagar esta lista?"><button class="link danger">Apagar lista</button></form></details>{{end}}
+{{if .Data.Works}}{{template "grid" .Data.Works}}{{else}}<div class="empty"><p>Esta lista ainda não tem obras. Adicione pela página de cada obra.</p></div>{{end}}
+{{if and .User (not .Data.Mine)}}<form method="post" action="/listas/{{$l.ID}}/denunciar"><button class="link">Denunciar esta lista</button></form>{{end}}
+</div>{{end}}

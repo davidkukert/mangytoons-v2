@@ -1,0 +1,3 @@
+{{define "main"}}<div class="wrap narrow"><h1>Obra para maiores de 18 anos</h1>
+<p>{{.Data.Title}} tem conteúdo adulto. Continue só se você tiver 18 anos ou mais.</p>
+<div class="actions"><form method="post" action="/adulto"><input type="hidden" name="volta" value="{{.Path}}"><button class="button">Tenho 18 anos ou mais</button></form><a class="button quiet" href="/">Voltar ao início</a></div></div>{{end}}

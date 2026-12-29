@@ -1,0 +1,8 @@
+{{define "main"}}<div class="wrap narrow"><h1>Sua conta</h1>
+<form class="stack" method="post" action="/conta"><input type="hidden" name="volta" value="{{.Data.Back}}">
+<label>Apelido<input name="apelido" value="{{.User.Nick}}" minlength="3" maxlength="30" required autocomplete="nickname"></label>
+<p class="soft">É o único nome que os outros leitores veem, nos comentários e nas listas públicas.</p>
+<button class="button">Salvar apelido</button></form>
+<section><h2>Login</h2><p>{{.User.Name}}, {{.User.Email}}</p><p><a href="{{.Data.Tifaages}}/">Mudar senha ou ativar a verificação em duas etapas</a></p></section>
+<section><h2>Apagar seus dados</h2><p>Apaga biblioteca, histórico, listas e comentários do Mangytoons. O seu login continua existindo.</p>
+<form class="stack" method="post" action="/conta/apagar"><label class="check"><input type="checkbox" name="confirma" value="1" required>Quero apagar tudo, sem volta</label><button class="button danger">Apagar meus dados</button></form></section></div>{{end}}

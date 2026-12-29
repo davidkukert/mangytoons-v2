@@ -1,0 +1,19 @@
+{
+  "name": "mangytoons-panel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/main.tsx --outfile ../internal/web/static/panel.js --minify --target browser --define process.env.NODE_ENV='\"production\"'",
+    "dev": "bun run build --watch",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,0 +1,35 @@
+{{define "comment"}}{{$c := .c}}<article class="comment" id="c-{{$c.ID}}">
+<header><strong>{{if $c.Nick}}{{$c.Nick}}{{else}}Conta apagada{{end}}</strong> <small class="soft">{{ago .at}}</small></header>
+{{if not $c.Body}}<p class="soft">Comentário apagado.</p>{{else if $c.Spoiler}}<details class="spoiler"><summary>Contém spoiler. Mostrar</summary><p>{{$c.Body}}</p></details>{{else}}<p>{{$c.Body}}</p>{{end}}
+{{if and .user $c.Body}}<form class="tools" method="post">
+<input type="hidden" name="volta" value="{{.path}}">
+{{if .user.Nick}}<button type="button" data-reply="{{.top}}" data-nick="{{$c.Nick}}">Responder</button>{{end}}
+{{if eq $c.UserID .user.UserID}}<button formaction="/comentario/{{$c.ID}}/apagar">Apagar</button>{{else}}<button formaction="/comentario/{{$c.ID}}/denunciar">Denunciar</button>{{end}}
+</form>{{end}}</article>{{end}}
+
+{{define "main"}}{{$w := .Data.Work}}{{$c := .Data.Chapter}}
+<div class="reader" data-chapter="{{$c.ID}}" data-start="{{.Data.Start}}" data-direction="{{$w.Direction}}" data-track="{{if .User}}1{{end}}"{{with .Data.Next}} data-next="/obras/{{$w.Slug}}/{{.}}"{{end}}{{with .Data.Prev}} data-prev="/obras/{{$w.Slug}}/{{.}}"{{end}}>
+<div class="bar wrap">
+  <div><a href="/obras/{{$w.Slug}}">{{$w.Title}}</a><h1>Capítulo {{$c.Number}}{{with $c.Title}}: {{.}}{{end}}</h1></div>
+  <label class="jump"><span class="sr">Ir para o capítulo</span><select data-jump>{{range .Data.Chapters}}<option value="/obras/{{$w.Slug}}/{{.Number}}"{{if eq .ID $c.ID}} selected{{end}}>Capítulo {{.Number}}</option>{{end}}</select></label>
+  <button class="button quiet small" type="button" data-mode hidden></button>
+</div>
+<div class="pages">{{range $i, $p := .Data.Pages}}<img src="{{media .Key}}" width="{{.Width}}" height="{{.Height}}" alt="Página {{add $i 1}}"{{if gt $i 1}} loading="lazy"{{end}}>{{end}}</div>
+<p class="count" aria-live="polite" hidden></p>
+</div>
+<div class="wrap narrow">
+<nav class="pager" aria-label="Capítulos">{{with .Data.Prev}}<a class="button quiet" href="/obras/{{$w.Slug}}/{{.}}">Capítulo {{.}}</a>{{end}}{{if .Data.Next}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Next}}">Próximo: capítulo {{.Data.Next}}</a>{{else}}<a class="button quiet" href="/obras/{{$w.Slug}}">Você está em dia. Voltar à obra</a>{{end}}</nav>
+{{if $c.GroupSlug}}<p class="soft center">Traduzido por <a href="/grupos/{{$c.GroupSlug}}">{{$c.GroupName}}</a></p>{{end}}
+<section class="comments" id="comentarios"><h2>Comentários <span class="soft">{{.Data.Total}}</span></h2>
+{{if not .User}}<p><a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para comentar</a></p>
+{{else if not .User.Nick}}<p>Para comentar, <a href="/conta?volta={{.Path}}">escolha um apelido</a>.</p>
+{{else if .User.Muted}}<p class="soft">A moderação suspendeu seus comentários.</p>
+{{else}}<form class="stack" id="comentar" method="post" action="/comentarios/{{$c.ID}}">
+<input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="resposta" value="">
+<p class="replying" hidden>Respondendo a <strong></strong> <button type="button" class="link" data-cancel>Cancelar</button></p>
+<label for="texto">Seu comentário</label><textarea id="texto" name="texto" rows="3" maxlength="1000" required></textarea>
+<div class="row"><label class="check"><input type="checkbox" name="spoiler" value="1">Contém spoiler</label><button class="button small">Enviar</button></div></form>{{end}}
+{{range $t := .Data.Comments}}{{template "comment" (dict "c" $t "top" $t.ID "at" $t.When "user" $.User "path" $.Path)}}
+{{with .Replies}}<div class="replies">{{range .}}{{template "comment" (dict "c" . "top" $t.ID "at" .When "user" $.User "path" $.Path)}}{{end}}</div>{{end}}{{else}}<p class="soft">Ninguém comentou ainda.</p>{{end}}
+</section></div>
+<script src="{{asset "reader.js"}}" defer></script>{{end}}

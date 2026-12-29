@@ -1,0 +1,426 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/davidkukert/mangytoons-v2/internal/auth"
+	"github.com/davidkukert/mangytoons-v2/internal/config"
+	"github.com/davidkukert/mangytoons-v2/internal/media"
+	"github.com/davidkukert/mangytoons-v2/internal/store"
+)
+
+type site struct {
+	*testing.T
+	h  http.Handler
+	st *store.Store
+	db *pgx.Conn
+}
+
+// open cria um schema só para o teste e o apaga no fim.
+func open(t *testing.T) *site {
+	base := os.Getenv("MANGYTOONS_TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("defina MANGYTOONS_TEST_DATABASE_URL")
+	}
+	ctx := context.Background()
+	schema := fmt.Sprintf("t%d", time.Now().UnixNano())
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	db, err := pgx.Connect(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	c := &config.Config{AppURL: "http://site.test", Issuer: "http://127.0.0.1:1", ClientSecret: "x", MediaDir: t.TempDir()}
+	st, err := store.Open(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		st.Close()
+		db.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE")
+		db.Close(ctx)
+	})
+	for range 2 { // a segunda vez não pode mudar nada
+		if err := st.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := auth.New(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := media.Open(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(c, st, a, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &site{t, s.Handler(), st, db}
+}
+
+func (s *site) login(name string, permissions ...string) string {
+	if permissions == nil {
+		permissions = []string{}
+	}
+	if err := s.st.Login(s.Context(), name, hashToken(name), store.Session{Name: name, Email: name + "@x.test", Permissions: permissions, IDToken: []byte{}, Refresh: []byte{}}, time.Hour); err != nil {
+		s.Fatal(err)
+	}
+	return name
+}
+
+func (s *site) do(who, method, path string, body []byte, kind string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "http://site.test"+path, bytes.NewReader(body))
+	r.Header.Set("Content-Type", kind)
+	if who != "" {
+		r.AddCookie(&http.Cookie{Name: "sessao", Value: who})
+	}
+	w := httptest.NewRecorder()
+	s.h.ServeHTTP(w, r)
+	return w
+}
+
+func (s *site) api(who, method, path string, in any, want int) map[string]any {
+	s.Helper()
+	body, ok := in.([]byte)
+	if !ok {
+		body, _ = json.Marshal(in)
+	}
+	w := s.do(who, method, "/api/painel"+path, body, "application/json")
+	if w.Code != want {
+		s.Fatalf("%s %s como %q: %d %s", method, path, who, w.Code, w.Body)
+	}
+	out := map[string]any{}
+	json.Unmarshal(w.Body.Bytes(), &out)
+	return out
+}
+
+func (s *site) form(who, path string, want int, kv ...string) *httptest.ResponseRecorder {
+	s.Helper()
+	v := url.Values{}
+	for i := 0; i < len(kv); i += 2 {
+		v.Add(kv[i], kv[i+1])
+	}
+	w := s.do(who, "POST", path, []byte(v.Encode()), "application/x-www-form-urlencoded")
+	if w.Code != want {
+		s.Fatalf("POST %s como %q: %d %s", path, who, w.Code, w.Body)
+	}
+	return w
+}
+
+func (s *site) get(who, path string, want int) string {
+	s.Helper()
+	w := s.do(who, "GET", path, nil, "")
+	if w.Code != want {
+		s.Fatalf("GET %s como %q: %d", path, who, w.Code)
+	}
+	return w.Body.String()
+}
+
+func (s *site) text(sql string, args ...any) (out string) {
+	s.Helper()
+	if err := s.db.QueryRow(s.Context(), sql, args...).Scan(&out); err != nil {
+		s.Fatal(sql, err)
+	}
+	return out
+}
+
+func (s *site) work(title string, more map[string]any) string {
+	s.Helper()
+	in := map[string]any{"title": title, "kind": "manhwa", "status": "andamento", "direction": "vertical", "published": true}
+	for k, v := range more {
+		in[k] = v
+	}
+	return s.api("editor", "POST", "/obras", in, 200)["id"].(string)
+}
+
+// chapter cria um capítulo com páginas; at nil deixa em rascunho.
+func (s *site) chapter(work, number string, pages int, at *time.Time) string {
+	s.Helper()
+	in := map[string]any{"number": number}
+	id := s.api("editor", "POST", "/obras/"+work+"/capitulos", in, 200)["id"].(string)
+	var img bytes.Buffer
+	png.Encode(&img, image.NewGray(image.Rect(0, 0, 8, 12)))
+	for range pages {
+		s.api("editor", "POST", "/capitulos/"+id+"/paginas", img.Bytes(), 200)
+	}
+	if at != nil {
+		in["publishedAt"] = at
+		s.api("editor", "PUT", "/capitulos/"+id, in, 200)
+	}
+	return id
+}
+
+func past() *time.Time { t := time.Now().Add(-time.Hour); return &t }
+
+func TestVisibility(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	soon := time.Now().Add(time.Hour)
+	w := s.work("Maré Alta", map[string]any{"genres": []string{"Ação"}})
+	s.chapter(w, "1", 2, past())
+	s.chapter(w, "2,5", 1, &soon)
+	s.chapter(w, "3", 1, nil)
+	s.work("Oculta", map[string]any{"published": false})
+	s.api("editor", "PUT", "/capitulos/"+s.chapter(w, "4", 0, nil), map[string]any{"number": "4", "publishedAt": past()}, 400) // sem páginas
+
+	s.get("", "/obras/mare-alta/1", 200)
+	s.get("", "/obras/mare-alta/2.5", 404)
+	s.get("", "/obras/mare-alta/3", 404)
+	s.get("editor", "/obras/oculta", 404)
+	if home := s.get("", "/", 200); !strings.Contains(home, "Maré Alta") || strings.Contains(home, "Oculta") {
+		t.Error("o início mostra a obra errada")
+	}
+	for q, want := range map[string]bool{"q=mare": true, "q=MARÉ": true, "q=100%25": false, "genero=acao": true, "genero=drama": false, "tipo=manga": false, "p=2": false, "p=-1": true} {
+		if got := strings.Contains(s.get("", "/catalogo?"+q, 200), `href="/obras/mare-alta"`); got != want {
+			t.Errorf("%s: %v", q, got)
+		}
+	}
+	if _, err := s.db.Exec(t.Context(), `UPDATE chapters SET published_at = now() - interval '1 second' WHERE number = 2.5`); err != nil {
+		t.Fatal(err)
+	}
+	s.get("", "/obras/mare-alta/2.5", 200) // o agendado entrou sozinho
+
+	s.api("editor", "PUT", "/obras/"+w, map[string]any{"title": "Maré Alta", "slug": "mare-alta", "kind": "manhwa", "status": "andamento", "direction": "vertical", "adult": true, "published": true}, 200)
+	if page := s.get("", "/obras/mare-alta/1", 200); strings.Contains(page, "/media/paginas/") {
+		t.Error("obra adulta abriu sem confirmação")
+	}
+}
+
+func TestPanelAccess(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("mod", permModerate)
+	s.login("leitor")
+	s.login("tradutor")
+	group := s.api("editor", "POST", "/grupos", map[string]any{"name": "Lua", "active": true}, 200)["id"].(string)
+	s.api("editor", "POST", "/grupos/"+group+"/pessoas", map[string]any{"email": "TRADUTOR@x.test"}, 200)
+	s.api("editor", "POST", "/grupos/"+group+"/pessoas", map[string]any{"email": "ninguem@x.test"}, 404)
+	open := s.work("Aberta", map[string]any{"allowed": []string{group}})
+	closed := s.work("Fechada", nil)
+	foreign := s.chapter(open, "1", 1, past()) // sem crédito ao grupo
+
+	s.api("", "GET", "/eu", nil, 401)
+	s.api("leitor", "POST", "/obras", map[string]any{"title": "x"}, 403)
+	s.api("mod", "GET", "/grupos", nil, 403)
+	s.api("editor", "GET", "/denuncias", nil, 403)
+	s.api("leitor", "GET", "/obras/"+open, nil, 404)
+
+	s.api("tradutor", "GET", "/obras/"+open, nil, 200)
+	s.api("tradutor", "GET", "/obras/"+closed, nil, 404)
+	s.api("tradutor", "PUT", "/obras/"+open, map[string]any{"title": "x"}, 403)
+	s.api("tradutor", "DELETE", "/capitulos/"+foreign, nil, 403)
+	s.api("tradutor", "POST", "/capitulos/"+foreign+"/paginas", []byte("x"), 403)
+	s.api("tradutor", "DELETE", "/paginas/"+s.text(`SELECT id::text FROM pages LIMIT 1`), nil, 403)
+	s.api("tradutor", "POST", "/obras/"+closed+"/capitulos", map[string]any{"number": "1", "groupId": group}, 404)
+	s.api("tradutor", "POST", "/obras/"+open+"/capitulos", map[string]any{"number": "2"}, 400) // sem grupo
+	s.api("tradutor", "POST", "/obras/"+open+"/capitulos", map[string]any{"number": "1", "groupId": group}, 409)
+	mine := s.api("tradutor", "POST", "/obras/"+open+"/capitulos", map[string]any{"number": "2", "groupId": group}, 200)["id"].(string)
+	s.api("tradutor", "GET", "/capitulos/"+mine, nil, 200)
+
+	s.api("editor", "PUT", "/grupos/"+group, map[string]any{"name": "Lua", "active": false}, 200)
+	s.api("tradutor", "GET", "/capitulos/"+mine, nil, 404)
+
+	// Permissão velha e Tifaages fora do ar: o painel não confia no que tinha guardado.
+	if _, err := s.db.Exec(t.Context(), `UPDATE sessions SET checked_at = now() - interval '1 hour'`); err != nil {
+		t.Fatal(err)
+	}
+	s.api("editor", "GET", "/obras", nil, 500)
+	s.get("editor", "/", 200) // o site segue no ar
+}
+
+func TestPages(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	w := s.work("Obra", nil)
+	c := s.chapter(w, "1", 3, nil)
+	order := func() (ids []string) {
+		for _, p := range s.api("editor", "GET", "/capitulos/"+c, nil, 200)["pages"].([]any) {
+			ids = append(ids, p.(map[string]any)["id"].(string))
+		}
+		return ids
+	}
+	a := order()
+	s.api("editor", "PUT", "/capitulos/"+c+"/paginas", []string{a[2], a[0], a[1]}, 200)
+	if b := order(); b[0] != a[2] || b[1] != a[0] || b[2] != a[1] {
+		t.Fatal(a, b)
+	}
+	s.api("editor", "PUT", "/capitulos/"+c+"/paginas", []string{a[0], a[1]}, 409)
+	s.api("editor", "PUT", "/capitulos/"+c+"/paginas", []string{a[0], a[0], a[1]}, 409)
+	s.api("editor", "POST", "/capitulos/"+c+"/paginas", []byte("não é imagem"), 400)
+	s.api("editor", "DELETE", "/paginas/"+a[0], nil, 200)
+	s.api("editor", "DELETE", "/obras/"+w, nil, 200)
+	if n := s.text(`SELECT count(*)::text FROM trash`); n != "3" {
+		t.Errorf("arquivos na fila: %s", n)
+	}
+	if _, err := s.db.Exec(t.Context(), `UPDATE trash SET created_at = now() - interval '2 hours'`); err != nil {
+		t.Fatal(err)
+	}
+	removed := 0
+	if err := s.st.Cleanup(t.Context(), func(context.Context, string) error { removed++; return nil }); err != nil || removed != 3 {
+		t.Error(removed, err)
+	}
+}
+
+func TestProgress(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("ana")
+	w := s.work("Obra", nil)
+	one := s.chapter(w, "1", 3, past())
+	resume := func() string {
+		id := s.text(`SELECT id::text FROM users WHERE subject = 'ana'`)
+		r, err := s.st.Resume(t.Context(), id, w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r == nil {
+			return "nada"
+		}
+		return fmt.Sprint(r.Number, "/", r.Page)
+	}
+	step := func(page, want string) {
+		t.Helper()
+		s.form("ana", "/progresso", 204, "capitulo", one, "pagina", page)
+		if got := resume(); got != want {
+			t.Errorf("página %s: %s, esperado %s", page, got, want)
+		}
+	}
+	step("2", "1/2")
+	step("99", "nada") // terminou e não há outro capítulo
+	s.chapter(w, "2", 1, past())
+	if got := resume(); got != "2/1" {
+		t.Error(got)
+	}
+	s.form("", "/progresso", 204, "capitulo", one, "pagina", "1")
+	s.form("ana", "/biblioteca/"+w, 303, "salvar", "1", "volta", "//mal.test")
+	if !strings.Contains(s.get("ana", "/biblioteca", 200), `href="/obras/obra"`) {
+		t.Error("a obra não entrou na biblioteca")
+	}
+}
+
+func TestSocial(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("mod", permModerate)
+	s.login("ana")
+	s.login("bia")
+	w := s.work("Obra", nil)
+	c := s.chapter(w, "1", 1, past())
+	draft := s.chapter(w, "2", 1, nil)
+
+	s.form("", "/comentarios/"+c, 303, "texto", "oi") // vai para o login
+	s.form("ana", "/comentarios/"+c, 400, "texto", "sem apelido")
+	s.form("ana", "/conta", 303, "apelido", "Ana")
+	s.form("bia", "/conta", 409, "apelido", "ANA")
+	s.form("bia", "/conta", 303, "apelido", "Bia")
+	s.form("ana", "/comentarios/"+draft, 404, "texto", "oi")
+	s.form("ana", "/comentarios/"+c, 400, "texto", strings.Repeat("é", 1001))
+	s.form("ana", "/comentarios/"+c, 303, "texto", "<img src=x>")
+	first := s.text(`SELECT id::text FROM comments`)
+	s.form("bia", "/comentarios/"+c, 303, "texto", "resposta", "resposta", first)
+	reply := s.text(`SELECT id::text FROM comments WHERE parent_id IS NOT NULL`)
+	s.form("ana", "/comentarios/"+c, 303, "texto", "resposta da resposta", "resposta", reply)
+	if n := s.text(`SELECT count(*)::text FROM comments WHERE parent_id = $1`, first); n != "2" {
+		t.Error("respostas na conversa:", n)
+	}
+	page := s.get("", "/obras/obra/1", 200)
+	if strings.Contains(page, "<img src=x>") || !strings.Contains(page, "&lt;img src=x&gt;") {
+		t.Error("o comentário não foi escapado")
+	}
+	s.form("bia", "/comentario/"+first+"/apagar", 404)
+	for range 3 {
+		s.form("ana", "/comentarios/"+c, 303, "texto", "de novo")
+	}
+	s.form("ana", "/comentarios/"+c, 429, "texto", "demais")
+
+	s.form("bia", "/comentario/"+first+"/denunciar", 200)
+	s.form("bia", "/comentario/"+first+"/denunciar", 200) // conta uma vez
+	if q := s.api("mod", "GET", "/denuncias", nil, 200)["queue"].([]any); len(q) != 1 || q[0].(map[string]any)["reports"] != 1.0 {
+		t.Fatal(q)
+	}
+	s.api("mod", "DELETE", "/comentarios/"+first, nil, 200)
+	if q := s.api("mod", "GET", "/denuncias", nil, 200)["queue"].([]any); len(q) != 0 {
+		t.Error(q)
+	}
+	s.get("", "/obras/obra/1", 200)
+
+	private := s.form("ana", "/listas", 303, "titulo", "Minha").Header().Get("Location")
+	s.get("bia", private, 404)
+	public := s.form("ana", "/listas", 303, "titulo", "Nossa", "publica", "1").Header().Get("Location")
+	id := strings.TrimPrefix(public, "/listas/")
+	s.form("bia", "/obra/"+w+"/listas", 303, "lista", id) // não é dela
+	if n := s.text(`SELECT count(*)::text FROM list_works`); n != "0" {
+		t.Error("a obra entrou na lista de outra pessoa")
+	}
+	s.form("ana", "/obra/"+w+"/listas", 303, "lista", id)
+	if !strings.Contains(s.get("", public, 200), "Obra") {
+		t.Error("a lista não mostra a obra")
+	}
+	s.form("bia", public, 404, "titulo", "Tomada")
+	s.form("bia", public+"/apagar", 404)
+	s.api("mod", "POST", "/listas/"+id+"/ocultar", nil, 200)
+	s.get("", public, 404)
+	s.get("ana", public, 200)
+
+	s.api("mod", "POST", "/pessoas/"+s.text(`SELECT id::text FROM users WHERE subject = 'bia'`)+"/suspender", nil, 200)
+	s.form("bia", "/comentarios/"+c, 403, "texto", "oi")
+
+	s.form("ana", "/conta/apagar", 400)
+	s.form("ana", "/conta/apagar", 303, "confirma", "1")
+	if n := s.text(`SELECT count(*)::text FROM comments`); n != "2" { // o apagado, que tem resposta da Bia, e a resposta
+		t.Error("comentários depois de apagar a conta:", n)
+	}
+	if n := s.text(`SELECT count(*)::text FROM users WHERE nick = 'Ana'`); n != "0" {
+		t.Error("a conta ficou")
+	}
+}
+
+func TestRequests(t *testing.T) {
+	s := open(t)
+	s.login("ana")
+	r := httptest.NewRequest("POST", "http://site.test/sair", nil)
+	r.Header.Set("Sec-Fetch-Site", "cross-site")
+	w := httptest.NewRecorder()
+	if s.h.ServeHTTP(w, r); w.Code != 403 {
+		t.Error("POST de outro site:", w.Code)
+	}
+	if got := s.do("ana", "GET", "/", nil, "").Header().Get("Cache-Control"); got != "private, no-store" {
+		t.Error(got)
+	}
+	s.get("", "/entrar", 503) // Tifaages fora do ar
+	s.get("", "/entrar/retorno?code=x&state=", 400)
+	s.get("", "/listas/nao-e-uuid", 404)
+	s.get("", "/catalogo?q=%00%ff", 200)
+}
+
+func TestLocal(t *testing.T) {
+	for in, want := range map[string]string{"/obras/a?p=2": "/obras/a?p=2", "": "/", "//mal.test": "/", "https://mal.test": "/", `/\mal.test`: "/", "/\tx": "/", "obras": "/", "javascript:x": "/"} {
+		if got := local(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}

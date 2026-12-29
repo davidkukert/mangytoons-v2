@@ -1,0 +1,5 @@
+/internal/web/static/panel.js
+node_modules/
+.env
+/media/
+/mangytoons

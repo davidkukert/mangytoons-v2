@@ -1,0 +1,8 @@
+{{define "main"}}<div class="wrap"><h1>Listas</h1>
+{{if .User}}<section><h2>Suas listas</h2>{{with .Data.Mine}}{{template "listcards" .}}{{else}}<p class="soft">Você ainda não criou nenhuma.</p>{{end}}
+<details class="box" id="nova"{{if not .Data.Mine}} open{{end}}><summary>Nova lista</summary>
+<form class="stack" method="post" action="/listas"><input type="hidden" name="volta" value="/listas">
+<label>Nome<input name="titulo" maxlength="80" required></label><label>Descrição<textarea name="descricao" rows="2" maxlength="500"></textarea></label>
+{{if .User.Nick}}<label class="check"><input type="checkbox" name="publica" value="1">Pública: todos podem ver, com o seu apelido</label>{{else}}<p class="soft">Para criar listas públicas, <a href="/conta?volta=/listas">escolha um apelido</a>.</p>{{end}}
+<button class="button">Criar lista</button></form></details></section>{{end}}
+<section><h2>Listas dos leitores</h2>{{with .Data.Public}}{{template "listcards" .}}{{else}}<p class="soft">Nenhuma lista pública ainda.</p>{{end}}</section></div>{{end}}

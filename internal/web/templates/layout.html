@@ -1,0 +1,68 @@
+{{define "layout"}}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}Mangytoons</title>
+{{with .Desc}}<meta name="description" content="{{.}}"><meta property="og:description" content="{{.}}">{{end}}
+<meta property="og:site_name" content="Mangytoons">
+<meta property="og:title" content="{{if .Title}}{{.Title}}{{else}}Mangytoons{{end}}">
+<meta property="og:url" content="{{.URL}}">
+{{with .Image}}<meta property="og:image" content="{{absolute .}}">{{end}}
+<link rel="canonical" href="{{.URL}}">
+<link rel="icon" href="{{asset "favicon.svg"}}" type="image/svg+xml">
+<link rel="stylesheet" href="{{asset "style.css"}}">
+<script src="{{asset "theme.js"}}"></script>
+<script src="{{asset "site.js"}}" defer></script>
+</head>
+<body class="on-{{.Section}}">
+<a class="skip" href="#conteudo">Ir para o conteúdo</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="{{asset "favicon.svg"}}" alt="" width="30" height="30"><span>Mangytoons</span></a>
+    <nav aria-label="Principal">
+      <a href="/catalogo"{{if eq .Section "catalog"}} aria-current="page"{{end}}>Catálogo</a>
+      <a href="/listas"{{if eq .Section "lists"}} aria-current="page"{{end}}>Listas</a>
+      <a href="/biblioteca"{{if eq .Section "library"}} aria-current="page"{{end}}>Biblioteca</a>
+    </nav>
+    <form class="search" action="/catalogo" role="search"><input type="search" name="q" placeholder="Buscar obra ou autor" aria-label="Buscar obra ou autor" maxlength="100"></form>
+    <button class="icon" type="button" data-theme-toggle aria-label="Trocar entre tema claro e escuro"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18V3Z"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    {{if .User}}
+    <details class="menu">
+      <summary>{{if .User.Nick}}{{.User.Nick}}{{else}}Conta{{end}}</summary>
+      <div>
+        <a href="/conta">Sua conta</a>
+        {{if .Staff}}<a href="/painel/">Painel</a>{{end}}
+        <form method="post" action="/sair"><button>Sair</button></form>
+      </div>
+    </details>
+    {{else}}<a class="button small" href="/entrar?volta={{.Path}}">Entrar</a>{{end}}
+  </div>
+</header>
+<main id="conteudo">{{template "main" .}}</main>
+<footer><div class="wrap">Mangytoons</div></footer>
+</body>
+</html>{{end}}
+
+{{define "cover"}}{{if .cover}}<img class="cover" src="{{cover .cover 320}}" srcset="{{cover .cover 320}} 320w, {{cover .cover 640}} 640w" sizes="{{.sizes}}" alt="" width="320" height="456"{{if .lazy}} loading="lazy"{{end}}>{{else}}<span class="cover blank" aria-hidden="true">{{.title}}</span>{{end}}{{end}}
+
+{{define "grid"}}<ul class="grid">{{range $i, $w := .}}
+<li><a class="card" href="/obras/{{.Slug}}">
+  {{template "cover" (dict "cover" .Cover "title" .Title "sizes" "(max-width: 600px) 45vw, 190px" "lazy" (gt $i 5))}}
+  <strong>{{.Title}}</strong>
+  <small>{{label .Kind}}{{if .Adult}} · 18+{{end}}</small>
+</a>{{if .Latest}}<a class="latest" href="/obras/{{.Slug}}/{{.Latest}}"><span>Capítulo {{.Latest}}</span><time datetime="{{.LatestAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .LatestAt}}</time></a>{{end}}</li>{{end}}
+</ul>{{end}}
+
+{{define "resumes"}}<ul class="resumes">{{range .}}
+<li><a href="/obras/{{.Slug}}/{{.Number}}{{if gt .Page 1}}?p={{.Page}}{{end}}">
+  {{template "cover" (dict "cover" .Cover "title" .Title "sizes" "72px")}}
+  <span><strong>{{.Title}}</strong><small>Capítulo {{.Number}}{{if gt .Page 1}}, página {{.Page}} de {{.Pages}}{{end}}</small>
+  <progress max="{{.Pages}}" value="{{if gt .Page 1}}{{.Page}}{{else}}0{{end}}" aria-hidden="true"></progress></span>
+</a></li>{{end}}
+</ul>{{end}}
+
+{{define "listcards"}}<ul class="lists">{{range .}}
+<li><a href="/listas/{{.ID}}"><span class="stack">{{range .Covers}}<img src="{{cover . 320}}" alt="" width="64" height="91" loading="lazy">{{end}}</span>
+<span><strong>{{.Title}}</strong><small>{{plural .Works "obra" "obras"}}{{if .Nick}} · por {{.Nick}}{{end}}{{if not .Public}} · só você vê{{end}}{{if .Hidden}} · tirada do ar pela moderação{{end}}</small></span></a></li>{{end}}
+</ul>{{end}}

@@ -1,0 +1,130 @@
+import { useState } from "react";
+import { api, type Chapter, type Group, labels, type Me, type Work } from "./api";
+import { Check, Field, go, Link, Loading, splitList, submit, useAction, useData } from "./ui";
+
+export function Works({ me }: { me: Me }) {
+  const { data, error } = useData(() => api<Work[]>("GET", "/obras"));
+  const [q, setQ] = useState("");
+  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const shown = data?.filter((w) => fold(w.title).includes(fold(q)));
+  return <>
+    <div className="row"><h1>Obras</h1>{me.edit && <Link to="obras/nova" className="button">Nova obra</Link>}</div>
+    {!shown ? <Loading error={error} /> : data!.length === 0
+      ? <p className="soft">{me.edit ? "Cadastre a primeira obra para começar." : "Seu grupo ainda não tem obras liberadas. Fale com quem administra o site."}</p>
+      : <>
+        <Field label="Buscar"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <ul className="items">{shown.map((w) => <li key={w.id}><Link to={`obras/${w.id}`}>
+          {w.coverUrl ? <img src={w.coverUrl} alt="" width="48" height="68" loading="lazy" /> : <span className="nocover" />}
+          <span><strong>{w.title}</strong><small className="soft">{labels[w.kind]} · {w.chapters === 1 ? "1 capítulo no ar" : `${w.chapters} capítulos no ar`}</small></span>
+          {!w.published && <span className="tag">Rascunho</span>}
+        </Link></li>)}</ul>
+        {shown.length === 0 && <p className="soft">Nenhuma obra com este título.</p>}
+      </>}
+  </>;
+}
+
+const blank = { slug: "", title: "", altTitles: [], synopsis: "", author: "", artist: "", kind: "manhwa", status: "andamento", direction: "vertical", adult: false, published: false, genres: [] as string[] };
+
+type Loaded = { work: Work; chapters: Chapter[]; groups: Group[]; allowed: string[] };
+
+export function WorkPage({ id, me }: { id: string; me: Me }) {
+  const isNew = id === "nova";
+  const { data, error, reload } = useData<Loaded>(async () => isNew
+    ? { work: { ...blank, id: "", chapters: 0, latest: null, coverUrl: "" }, chapters: [], groups: await api<Group[]>("GET", "/grupos"), allowed: [] }
+    : api<Loaded>("GET", `/obras/${id}`), id);
+  if (!data) return <Loading error={error} />;
+  const { work } = data;
+  return <>
+    <p><Link to="">Obras</Link></p>
+    <div className="row"><h1>{isNew ? "Nova obra" : work.title}</h1>{work.published && <a href={`/obras/${work.slug}`}>Ver no site</a>}</div>
+    {!isNew && <Chapters data={data} me={me} />}
+    {me.edit && !isNew && <Cover work={work} reload={reload} />}
+    {me.edit && <Form key={id} data={data} reload={reload} />}
+    {me.edit && !isNew && <Remove work={work} />}
+  </>;
+}
+
+function Cover({ work, reload }: { work: Work; reload: () => void }) {
+  const { busy, run, note } = useAction();
+  const send = (file?: File) => file && run(async () => { await api("PUT", `/obras/${work.id}/capa`, file); await reload(); });
+  return <section><h2>Capa</h2><div className="coverbox">
+    {work.coverUrl ? <img src={work.coverUrl} alt="Capa atual" width="140" /> : <span className="nocover big" />}
+    <div><label className={`button quiet${busy ? " busy" : ""}`}>{busy ? "Enviando…" : work.coverUrl ? "Trocar capa" : "Enviar capa"}
+      <input className="sr" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      <p className="soft">JPEG, PNG ou WebP, em pé. O ideal é 640 × 912 ou maior.</p>{note}</div>
+  </div></section>;
+}
+
+function Form({ data, reload }: { data: Loaded; reload: () => void }) {
+  const [w, setW] = useState(data.work);
+  const [alt, setAlt] = useState(w.altTitles.join(", "));
+  const [genres, setGenres] = useState(w.genres.join(", "));
+  const [allowed, setAllowed] = useState(data.allowed);
+  const { busy, run, note } = useAction();
+  const set = (patch: Partial<Work>) => setW({ ...w, ...patch });
+  const save = () => run(async () => {
+    const body = { ...w, altTitles: splitList(alt), genres: splitList(genres), allowed };
+    const saved = await api<{ id: string }>(w.id ? "PUT" : "POST", w.id ? `/obras/${w.id}` : "/obras", body);
+    if (w.id) await reload(); else go(`obras/${saved.id}`);
+  }, "Obra salva.");
+  const select = (key: "kind" | "status" | "direction", values: string[]) =>
+    <select value={w[key]} onChange={(e) => set({ [key]: e.target.value })}>{values.map((v) => <option key={v} value={v}>{labels[v]}</option>)}</select>;
+  return <section><h2>Dados da obra</h2><form className="stack" onSubmit={submit(save)}>
+    <Field label="Título"><input required maxLength={300} value={w.title} onChange={(e) => set({ title: e.target.value })} /></Field>
+    <Field label="Outros títulos" hint="Separe com vírgulas."><input value={alt} onChange={(e) => setAlt(e.target.value)} /></Field>
+    <Field label="Sinopse"><textarea rows={5} value={w.synopsis} onChange={(e) => set({ synopsis: e.target.value })} /></Field>
+    <div className="cols">
+      <Field label="Roteiro"><input value={w.author} onChange={(e) => set({ author: e.target.value })} /></Field>
+      <Field label="Arte"><input value={w.artist} onChange={(e) => set({ artist: e.target.value })} /></Field>
+      <Field label="Tipo">{select("kind", ["manga", "manhwa", "manhua", "webtoon", "outro"])}</Field>
+      <Field label="Situação">{select("status", ["andamento", "completa", "hiato", "cancelada"])}</Field>
+      <Field label="Sentido de leitura">{select("direction", ["vertical", "rtl", "ltr"])}</Field>
+      <Field label="Endereço" hint="Vazio: criado a partir do título."><input value={w.slug} onChange={(e) => set({ slug: e.target.value })} /></Field>
+    </div>
+    <Field label="Gêneros" hint="Separe com vírgulas. Um gênero novo é criado ao salvar."><input value={genres} onChange={(e) => setGenres(e.target.value)} /></Field>
+    {data.groups.length > 0 && <fieldset><legend>Grupos que podem publicar capítulos</legend>
+      {data.groups.map((g) => <Check key={g.id} label={g.name} checked={allowed.includes(g.id)} onChange={(on) => setAllowed(on ? [...allowed, g.id] : allowed.filter((x) => x !== g.id))} />)}</fieldset>}
+    <Check label="Só para maiores de 18 anos" checked={w.adult} onChange={(adult) => set({ adult })} />
+    <Check label="Publicada no site" checked={w.published} onChange={(published) => set({ published })} />
+    {note}<button className="button" disabled={busy}>{busy ? "Salvando…" : "Salvar obra"}</button>
+  </form></section>;
+}
+
+export function when(c: Chapter) {
+  if (!c.publishedAt) return "Rascunho";
+  const d = new Date(c.publishedAt);
+  const text = d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return d > new Date() ? `Agendado para ${text}` : `No ar desde ${text}`;
+}
+
+function Chapters({ data, me }: { data: Loaded; me: Me }) {
+  const { work, chapters, groups } = data;
+  const last = chapters[0]?.number;
+  const [number, setNumber] = useState(last ? String(Math.floor(Number(last)) + 1) : "1");
+  const [groupId, setGroup] = useState(me.edit ? "" : groups[0]!.id);
+  const { busy, run, note } = useAction();
+  const create = () => run(async () => {
+    const c = await api<{ id: string }>("POST", `/obras/${work.id}/capitulos`, { number, title: "", publishedAt: null, groupId: groupId || null });
+    go(`capitulos/${c.id}`);
+  });
+  const mine = (c: Chapter) => me.edit || groups.some((g) => g.id === c.groupId);
+  return <section><h2>Capítulos</h2>
+    <form className="inline" onSubmit={submit(create)}>
+      <Field label="Número"><input required inputMode="decimal" pattern="\d{1,5}([.,]\d{1,2})?" value={number} onChange={(e) => setNumber(e.target.value)} /></Field>
+      {groups.length > 0 && <Field label="Grupo"><select value={groupId} onChange={(e) => setGroup(e.target.value)}>
+        {me.edit && <option value="">Nenhum</option>}{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
+      <button className="button" disabled={busy}>Criar capítulo</button>
+    </form>{note}
+    {chapters.length === 0 ? <p className="soft">Nenhum capítulo ainda.</p> : <ul className="items">{chapters.map((c) => {
+      const body = <><span><strong>Capítulo {c.number}{c.title && `: ${c.title}`}</strong><small className="soft">{c.pages === 1 ? "1 página" : `${c.pages} páginas`}{c.groupName && ` · ${c.groupName}`}</small></span><small>{when(c)}</small></>;
+      return <li key={c.id}>{mine(c) ? <Link to={`capitulos/${c.id}`}>{body}</Link> : <div>{body}</div>}</li>;
+    })}</ul>}
+  </section>;
+}
+
+function Remove({ work }: { work: Work }) {
+  const { busy, run, note } = useAction();
+  const remove = () => prompt(`Isto apaga a obra, os capítulos e os comentários. Para confirmar, digite o título: ${work.title}`)?.trim() === work.title
+    && run(async () => { await api("DELETE", `/obras/${work.id}`); go(""); });
+  return <section>{note}<button className="button danger" disabled={busy} onClick={remove}>Apagar obra</button></section>;
+}

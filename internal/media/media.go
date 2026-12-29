@@ -1,0 +1,171 @@
+// Package media valida as imagens enviadas e as guarda no R2 (ou outro S3) ou em uma pasta local.
+package media
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	_ "image/png" // formatos aceitos
+	"io/fs"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/credentials"
+	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp" // formatos aceitos
+
+	"github.com/davidkukert/mangytoons-v2/internal/config"
+)
+
+const (
+	MaxBytes  = 20 << 20
+	maxSide   = 30_000
+	maxPixels = 60_000_000
+	forever   = "public, max-age=31536000, immutable"
+)
+
+// ErrImage descreve um arquivo recusado; o texto pode ser mostrado a quem enviou.
+type ErrImage string
+
+func (e ErrImage) Error() string { return string(e) }
+
+type Storage interface {
+	Put(ctx context.Context, key, contentType string, body []byte) error
+	Delete(ctx context.Context, key string) error
+}
+
+func Open(c *config.Config) (Storage, error) {
+	if c.MediaDir != "" {
+		return dir(c.MediaDir), os.MkdirAll(c.MediaDir, 0o755)
+	}
+	u, err := url.Parse(c.S3.Endpoint)
+	if err != nil || u.Host == "" || strings.Trim(u.Path, "/") != "" {
+		return nil, errors.New("S3_ENDPOINT deve ser só esquema e host, como https://CONTA.r2.cloudflarestorage.com")
+	}
+	client, err := minio.New(u.Host, &minio.Options{
+		Creds: credentials.NewStaticV4(c.S3.AccessKey, c.S3.SecretKey, ""), Secure: u.Scheme == "https",
+		Region: c.S3.Region, BucketLookup: minio.BucketLookupPath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &bucket{client, c.S3.Bucket}, nil
+}
+
+type bucket struct {
+	client *minio.Client
+	name   string
+}
+
+func (b *bucket) Put(ctx context.Context, key, contentType string, body []byte) error {
+	_, err := b.client.PutObject(ctx, b.name, key, bytes.NewReader(body), int64(len(body)),
+		minio.PutObjectOptions{ContentType: contentType, CacheControl: forever})
+	return err
+}
+
+func (b *bucket) Delete(ctx context.Context, key string) error {
+	return b.client.RemoveObject(ctx, b.name, key, minio.RemoveObjectOptions{})
+}
+
+type dir string
+
+func (d dir) Put(_ context.Context, key, _ string, body []byte) error {
+	path := filepath.Join(string(d), filepath.FromSlash(key))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, body, 0o644)
+}
+
+func (d dir) Delete(_ context.Context, key string) error {
+	err := os.Remove(filepath.Join(string(d), filepath.FromSlash(key)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// Handler serve a pasta local, sem listar diretórios.
+func Handler(root string) http.Handler {
+	files := http.FileServer(http.Dir(root))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") || r.URL.Path == "" {
+			http.NotFound(w, r)
+			return
+		}
+		if info, err := os.Stat(filepath.Join(root, filepath.Clean("/"+r.URL.Path))); err == nil && info.Mode().IsRegular() {
+			w.Header().Set("Cache-Control", forever)
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+type Page struct {
+	Key           string
+	Width, Height int
+}
+
+// SavePage guarda o arquivo como veio, depois de conferir formato e tamanho.
+func SavePage(ctx context.Context, s Storage, body []byte) (*Page, error) {
+	c, format, err := check(body)
+	if err != nil {
+		return nil, err
+	}
+	p := &Page{Key: "paginas/" + name() + "." + format, Width: c.Width, Height: c.Height}
+	return p, s.Put(ctx, p.Key, "image/"+format, body)
+}
+
+// Larguras geradas para cada capa.
+var CoverWidths = []int{320, 640}
+
+func CoverKey(base string, width int) string { return fmt.Sprintf("%s-%d.jpeg", base, width) }
+
+// SaveCover gera as cópias da capa e devolve a chave base delas.
+func SaveCover(ctx context.Context, s Storage, body []byte) (string, error) {
+	if _, _, err := check(body); err != nil {
+		return "", err
+	}
+	src, _, err := image.Decode(bytes.NewReader(body))
+	if err != nil {
+		return "", ErrImage("a imagem está corrompida")
+	}
+	base := "capas/" + name()
+	size := src.Bounds()
+	for _, width := range CoverWidths {
+		w := min(width, size.Dx())
+		dst := image.NewRGBA(image.Rect(0, 0, w, max(1, size.Dy()*w/size.Dx())))
+		draw.Draw(dst, dst.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+		xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, size, draw.Over, nil)
+		var out bytes.Buffer
+		if err := jpeg.Encode(&out, dst, &jpeg.Options{Quality: 84}); err != nil {
+			return "", err
+		}
+		if err := s.Put(ctx, CoverKey(base, width), "image/jpeg", out.Bytes()); err != nil {
+			return "", err
+		}
+	}
+	return base, nil
+}
+
+func check(body []byte) (image.Config, string, error) {
+	c, format, err := image.DecodeConfig(bytes.NewReader(body))
+	switch {
+	case err != nil:
+		return c, "", ErrImage("envie uma imagem JPEG, PNG ou WebP")
+	case c.Width < 1 || c.Height < 1 || c.Width > maxSide || c.Height > maxSide || c.Width*c.Height > maxPixels:
+		return c, "", ErrImage("a imagem é grande demais; o limite é de 60 megapixels")
+	}
+	return c, format, nil
+}
+
+func name() string { return strings.ToLower(rand.Text()) }

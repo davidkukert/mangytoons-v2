@@ -1,0 +1,29 @@
+{{define "main"}}{{$w := .Data.Work}}<div class="wrap">
+<section class="work">
+  {{template "cover" (dict "cover" $w.Cover "title" $w.Title "sizes" "(max-width: 600px) 45vw, 260px")}}
+  <div>
+    <p class="over">{{label $w.Kind}} · {{label $w.Status}}{{if $w.Adult}} · 18+{{end}}</p>
+    <h1>{{$w.Title}}</h1>
+    {{with $w.AltTitles}}<p class="soft">{{range $i, $t := .}}{{if $i}} · {{end}}{{$t}}{{end}}</p>{{end}}
+    {{if or $w.Author $w.Artist}}<dl>{{with $w.Author}}<div><dt>Roteiro</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}{{with $w.Artist}}<div><dt>Arte</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}</dl>{{end}}
+    <div class="actions">
+      {{if .Data.Resume}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Resume.Number}}{{if gt .Data.Resume.Page 1}}?p={{.Data.Resume.Page}}{{end}}">Continuar no capítulo {{.Data.Resume.Number}}</a>
+      {{else if .Data.First}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.First}}">Começar a ler</a>{{end}}
+      {{if .User}}
+      <form method="post" action="/biblioteca/{{$w.ID}}"><input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="salvar" value="{{if .Data.Saved}}0{{else}}1{{end}}"><button class="button quiet">{{if .Data.Saved}}Tirar da biblioteca{{else}}Salvar na biblioteca{{end}}</button></form>
+      <details class="menu lists-menu"><summary class="button quiet">Listas</summary><div>
+        {{if .Data.Lists}}<form method="post" action="/obra/{{$w.ID}}/listas"><input type="hidden" name="volta" value="{{.Path}}">
+          {{range .Data.Lists}}<label class="check"><input type="checkbox" name="lista" value="{{.ID}}"{{if .Has}} checked{{end}}>{{.Title}}</label>{{end}}
+          <button class="button small">Salvar</button></form>{{else}}<p>Você ainda não tem listas.</p>{{end}}
+        <a href="/listas#nova">Criar uma lista</a></div></details>
+      {{else}}<a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para salvar</a>{{end}}
+    </div>
+  </div>
+</section>
+{{with $w.Synopsis}}<p class="synopsis">{{.}}</p>{{end}}
+{{with $w.Genres}}<p class="chips">{{range .}}<a href="/catalogo?genero={{slug .}}">{{.}}</a>{{end}}</p>{{end}}
+<section><h2>Capítulos <span class="soft">{{len .Data.Chapters}}</span></h2>
+{{if .Data.Chapters}}<ol class="chapters">{{range .Data.Chapters}}
+<li{{if .Read}} class="read"{{end}}><a href="/obras/{{$w.Slug}}/{{.Number}}"><strong>Capítulo {{.Number}}</strong>{{with .Title}} <span>{{.}}</span>{{end}}{{if .Read}} <small>Lido</small>{{end}}</a>{{if .GroupSlug}}<a class="soft" href="/grupos/{{.GroupSlug}}">{{.GroupName}}</a>{{end}}<time class="soft" datetime="{{.PublishedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .PublishedAt}}</time></li>{{end}}
+</ol>{{else}}<p class="soft">Nenhum capítulo publicado ainda.</p>{{end}}</section>
+</div>{{end}}

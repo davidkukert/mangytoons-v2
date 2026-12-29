@@ -1,0 +1,11 @@
+# Só o banco, para desenvolver. Em produção, quem roda tudo é o Tifaploy.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: mangytoons
+      POSTGRES_PASSWORD: mangytoons
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+volumes:
+  db:
