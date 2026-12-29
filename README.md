@@ -5,7 +5,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 ## O que já faz
 
 - **Leitura** em rolagem ou página a página, no sentido de cada obra, com início, catálogo, busca e filtros.
-- **Biblioteca e progresso:** a pessoa volta na página em que parou.
+- **Biblioteca, progresso e histórico:** a pessoa volta na página em que parou ou segue para o próximo capítulo, e vê tudo o que já abriu.
 - **Comentários** por capítulo, com respostas, aviso de spoiler e denúncia.
 - **Listas** de obras, privadas ou públicas.
 - **Grupos** de tradução, com página própria. A equipe publica capítulos nas obras liberadas para ela.

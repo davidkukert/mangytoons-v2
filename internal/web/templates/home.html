@@ -2,9 +2,9 @@
 <h1 class="sr">Mangytoons</h1>
 {{if .Data.Latest}}
 <ul class="panels n{{len .Data.Panels}}" aria-label="Últimos lançamentos">{{range $i, $w := .Data.Panels}}
-<li><a href="{{if .Latest}}/obras/{{.Slug}}/{{.Latest}}{{else}}/obras/{{.Slug}}{{end}}">
+<li>{{$next := index $.Data.Next .Slug}}<a href="/obras/{{.Slug}}{{with $next.Number}}/{{.}}{{if gt $next.Page 1}}?p={{$next.Page}}{{end}}{{end}}">
   {{template "cover" (dict "cover" .Cover "title" "" "sizes" (index $.Data.Sizes $i))}}
-  <span><strong>{{.Title}}</strong>{{if .Latest}}<em>{{if eq $i 0}}Ler capítulo {{.Latest}}{{else}}Capítulo {{.Latest}}{{end}}</em>{{end}}</span>
+  <span><strong>{{.Title}}</strong>{{if $next.Number}}<em>Continuar no capítulo {{$next.Number}}</em>{{else if .Latest}}<em>Capítulo {{.Latest}}</em>{{end}}</span>
 </a></li>{{end}}
 </ul>
 {{with .Data.Resumes}}<section><h2 data-jp="続きを読む">Continue lendo</h2>{{template "resumes" .}}</section>{{end}}

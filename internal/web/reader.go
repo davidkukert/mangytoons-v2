@@ -25,14 +25,27 @@ func (s *Server) home(v *visit) error {
 	if err != nil {
 		return err
 	}
+	panels := latest[:min(5, len(latest))]
 	var resumes []store.Resume
-	if v.user != nil {
+	next := map[string]store.Resume{} // onde a pessoa continua cada obra em destaque
+	if v.user != nil && len(panels) > 0 {
+		var ids []string
+		for _, w := range panels {
+			ids = append(ids, w.ID)
+		}
+		started, err := s.store.Resumes(ctx, v.user.UserID, len(ids), ids...)
+		if err != nil {
+			return err
+		}
+		for _, r := range started {
+			next[r.Slug] = r
+		}
 		if resumes, err = s.store.Resumes(ctx, v.user.UserID, 6); err != nil {
 			return err
 		}
 	}
 	return s.render(v, "home", view{Desc: "Leia mangás, manhwas, manhuas e webtoons em português.",
-		Data: map[string]any{"Latest": latest, "Panels": latest[:min(5, len(latest))], "Sizes": panelSizes, "Genres": genres, "Resumes": resumes}})
+		Data: map[string]any{"Latest": latest, "Panels": panels, "Next": next, "Sizes": panelSizes, "Genres": genres, "Resumes": resumes}})
 }
 
 // Largura de cada quadro do início, para o navegador escolher a cópia da capa.
@@ -90,6 +103,7 @@ func (s *Server) work(v *visit) error {
 		data["First"] = chapters[len(chapters)-1].Number
 	}
 	if v.user != nil {
+		data["Started"] = slices.ContainsFunc(chapters, func(c store.Chapter) bool { return c.Read })
 		if data["Resume"], err = s.store.Resume(ctx, v.user.UserID, w.ID); err != nil {
 			return err
 		}
@@ -176,6 +190,33 @@ func (s *Server) library(v *visit) error {
 		return err
 	}
 	return s.render(v, "library", view{Title: "Biblioteca", Data: map[string]any{"Works": works, "Resumes": resumes}})
+}
+
+func (s *Server) history(v *visit) error {
+	page, _ := strconv.Atoi(v.r.FormValue("p"))
+	page = min(max(page, 1), 1000)
+	visits, err := s.store.History(v.r.Context(), v.user.UserID, perPage+1, (page-1)*perPage)
+	if err != nil {
+		return err
+	}
+	if len(visits) == 0 && page > 1 {
+		return v.redirect("/historico") // a página esvaziou
+	}
+	data := map[string]any{"Visits": visits, "Page": page}
+	if len(visits) > perPage {
+		data["Visits"], data["Next"] = visits[:perPage], page+1
+	}
+	if page > 1 {
+		data["Prev"] = page - 1
+	}
+	return s.render(v, "history", view{Title: "Histórico", Data: data})
+}
+
+func (s *Server) forgetHistory(v *visit) error {
+	if err := s.store.ForgetHistory(v.r.Context(), v.user.UserID, v.r.PathValue("chapter")); err != nil {
+		return err
+	}
+	return v.back()
 }
 
 func (s *Server) setLibrary(v *visit) error {

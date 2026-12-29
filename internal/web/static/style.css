@@ -159,6 +159,10 @@ form.stack > .button { justify-self: start; }
 .go time { color: var(--soft); font-size: .8125rem; }
 .go:hover { background: var(--accent); color: var(--on-accent); }
 .go:hover time { color: inherit; }
+.forget { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0 -.6rem; border: 0; border-radius: 4px; background: none; color: var(--soft); cursor: pointer; }
+.forget svg { width: 18px; }
+.forget:hover { background: var(--raise); color: var(--text); }
+.forget-all { margin-top: 2.5rem; }
 .genres { margin: 0; font: var(--title); font-size: 1.35rem; line-height: 1.7; }
 .genres a { margin-right: 1.4rem; color: var(--text); text-decoration: none; white-space: nowrap; }
 .genres a:hover { color: var(--accent); }

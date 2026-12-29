@@ -349,6 +349,61 @@ func TestProgress(t *testing.T) {
 	}
 }
 
+func TestHistory(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("ana")
+	s.login("bia")
+	w := s.work("Obra", nil)
+	one, two, three := s.chapter(w, "1", 3, past()), s.chapter(w, "2", 3, past()), s.chapter(w, "3", 3, past())
+	read := func(chapter, page string) {
+		t.Helper()
+		s.form("ana", "/progresso", 204, "capitulo", chapter, "pagina", page)
+	}
+	// O destaque é o primeiro link para a obra na página inicial.
+	panel := func(who, want string) {
+		t.Helper()
+		_, after, _ := strings.Cut(s.get(who, "/", 200), `class="panels`)
+		_, after, _ = strings.Cut(after, `<a href="`)
+		if got, _, _ := strings.Cut(after, `"`); got != want {
+			t.Errorf("destaque de %q: %s, esperado %s", who, got, want)
+		}
+	}
+	panel("", "/obras/obra")
+	panel("ana", "/obras/obra") // nunca leu
+	read(one, "3")
+	panel("ana", "/obras/obra/2")
+	read(two, "2")
+	panel("ana", "/obras/obra/2?p=2")
+	panel("bia", "/obras/obra")
+	read(three, "3")
+	panel("ana", "/obras/obra") // em dia
+	if !strings.Contains(s.get("ana", "/obras/obra", 200), "Ler de novo") {
+		t.Error("quem leu tudo não vê como recomeçar")
+	}
+
+	page := s.get("ana", "/historico", 200)
+	at := func(text string) int { return strings.Index(page, text) }
+	if a, b, c := at("Cap. 3<"), at("Cap. 2<"), at("Cap. 1<"); a < 0 || b < a || c < b || !strings.Contains(page, "Parou na página 2 de 3") {
+		t.Error("histórico fora de ordem ou incompleto:", a, b, c)
+	}
+	if got := s.do("", "GET", "/historico", nil, "").Code; got != 303 {
+		t.Error("visitante no histórico:", got)
+	}
+
+	s.form("bia", "/historico/"+three+"/apagar", 303, "volta", "/historico")
+	panel("ana", "/obras/obra") // o histórico dos outros não muda
+	s.form("ana", "/historico/"+three+"/apagar", 303, "volta", "/historico")
+	panel("ana", "/obras/obra/2?p=2") // vale o capítulo lido antes
+	s.form("ana", "/historico/apagar", 303, "volta", "/historico")
+	if page = s.get("ana", "/historico", 200); at("Cap. ") >= 0 {
+		t.Error("o histórico não foi apagado")
+	}
+	if strings.Contains(s.get("ana", "/obras/obra", 200), `class="read"`) {
+		t.Error("sobrou marca de lido")
+	}
+}
+
 func TestSocial(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)
