@@ -22,8 +22,8 @@ type Config struct {
 	MediaURL string // endereço público do bucket
 	S3       S3
 
-	TranslatorKey    string // Azure Translator; vazio desliga a tradução
-	TranslatorRegion string
+	CloudflareAccount string
+	CloudflareAIToken string // Workers AI; vazio desliga a tradução
 }
 
 type S3 struct{ Endpoint, Region, Bucket, AccessKey, SecretKey string }
@@ -42,8 +42,8 @@ func Load() (*Config, error) {
 		MediaURL:     strings.TrimRight(os.Getenv("MEDIA_URL"), "/"),
 		S3: S3{Endpoint: os.Getenv("S3_ENDPOINT"), Region: env("S3_REGION", "auto"), Bucket: os.Getenv("S3_BUCKET"),
 			AccessKey: os.Getenv("S3_ACCESS_KEY"), SecretKey: os.Getenv("S3_SECRET_KEY")},
-		TranslatorKey:    os.Getenv("AZURE_TRANSLATOR_KEY"),
-		TranslatorRegion: os.Getenv("AZURE_TRANSLATOR_REGION"),
+		CloudflareAccount: os.Getenv("CLOUDFLARE_ACCOUNT_ID"),
+		CloudflareAIToken: os.Getenv("CLOUDFLARE_AI_TOKEN"),
 	}
 	required := [][2]string{{"APP_URL", c.AppURL}, {"DATABASE_URL", c.DatabaseURL}, {"OIDC_ISSUER", c.Issuer},
 		{"OIDC_CLIENT_ID", c.ClientID}, {"OIDC_CLIENT_SECRET", c.ClientSecret}}
@@ -67,6 +67,14 @@ func Load() (*Config, error) {
 	}
 	if c.Secure() && c.Issuer != "" && !strings.HasPrefix(c.Issuer, "https://") {
 		errs = append(errs, errors.New("OIDC_ISSUER deve usar https quando APP_URL usa"))
+	}
+	if c.CloudflareAccount == "" { // o endereço do R2 já traz a conta
+		if u, err := url.Parse(c.S3.Endpoint); err == nil && strings.HasSuffix(u.Host, ".r2.cloudflarestorage.com") {
+			c.CloudflareAccount, _, _ = strings.Cut(u.Host, ".")
+		}
+	}
+	if c.CloudflareAIToken != "" && c.CloudflareAccount == "" {
+		errs = append(errs, errors.New("CLOUDFLARE_AI_TOKEN precisa de CLOUDFLARE_ACCOUNT_ID quando as imagens não estão no R2"))
 	}
 	if c.MediaDir != "" {
 		c.MediaURL = "" // a pasta local é servida pelo próprio app
