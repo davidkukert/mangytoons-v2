@@ -90,7 +90,7 @@ func TestImport(t *testing.T) {
 	s.srv.translate = translate.New("conta", "chave")
 	s.srv.translate.URL = ai.URL
 	out := s.api("editor", "POST", one, nil, 200)
-	if w := fmt.Sprint(out["warnings"]); !strings.Contains(w, "cota") || strings.Contains(w, "capa") {
+	if w := fmt.Sprint(out["warnings"]); !strings.Contains(w, "sinopse está em inglês. A cota") || !strings.Contains(w, "título ficou o original. A cota") || strings.Contains(w, "capa") {
 		t.Error(w)
 	}
 	s.api("editor", "POST", one, nil, 409)
@@ -103,7 +103,7 @@ func TestImport(t *testing.T) {
 	}
 	id := out["id"].(string)
 	work := s.api("editor", "GET", "/obras/"+id, nil, 200)["work"].(map[string]any)
-	if work["title"] != "Sea" || work["synopsis"] != "PT A sea." || work["status"] != "completa" || work["coverUrl"] == "" || work["published"] != false || fmt.Sprint(work["genres"]) != "[Ação]" {
+	if work["title"] != "PT Sea" || work["slug"] != "sea" || fmt.Sprint(work["altTitles"]) != "[Sea Oh, Sea]" || work["synopsis"] != "PT A sea." || work["status"] != "completa" || work["coverUrl"] == "" || work["published"] != false || fmt.Sprint(work["genres"]) != "[Ação]" {
 		t.Error(work)
 	}
 	s.get("", "/obras/sea", 404) // rascunho
@@ -118,6 +118,10 @@ func TestImport(t *testing.T) {
 	if out := s.api("editor", "POST", "/traduzir", map[string]string{"text": "Oi"}, 200); out["text"] != "PT Oi" {
 		t.Error(out)
 	}
+	if out := s.api("editor", "POST", "/traduzir", map[string]any{"text": "Oi", "title": true}, 200); out["text"] != "PT Oi" {
+		t.Error(out)
+	}
+	s.api("editor", "POST", "/traduzir", map[string]any{"text": "duas\nlinhas", "title": true}, 502)
 
 	var hits []hit
 	json.Unmarshal(s.do("editor", "GET", "/api/painel/importar?q=sea", nil, "").Body.Bytes(), &hits)

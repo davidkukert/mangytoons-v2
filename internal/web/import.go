@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -89,7 +90,7 @@ func (s *Server) apiImport(v *staff) (any, error) {
 	}
 	warnings := []string{}
 	if found.Synopsis != "" && !found.Portuguese {
-		switch text, err := s.toPortuguese(v, found.Synopsis); {
+		switch text, err := s.toPortuguese(v, found.Synopsis, false); {
 		case err == nil:
 			found.Synopsis = text
 		case s.translate == nil:
@@ -108,6 +109,15 @@ func (s *Server) apiImport(v *staff) (any, error) {
 	}
 	if w.Slug == "" {
 		w.Slug = "obra-" + found.ID[:8]
+	}
+	// Depois do endereço, que fica com o título original: ele não depende da tradução.
+	if s.translate != nil {
+		if title, err := s.toPortuguese(v, w.Title, true); err != nil {
+			warnings = append(warnings, "O título ficou o original. "+err.Error())
+		} else if title != w.Title {
+			others := slices.DeleteFunc(w.AltTitles, func(t string) bool { return t == title })
+			w.Title, w.AltTitles = title, append([]string{w.Title}, others...)
+		}
 	}
 	work, err := s.store.SaveWork(ctx, w)
 	if errors.Is(err, store.ErrConflict) {
@@ -161,15 +171,18 @@ func (s *Server) apiImportCover(v *staff) (any, error) {
 }
 
 func (s *Server) apiTranslate(v *staff) (any, error) {
-	var in struct{ Text string }
+	var in struct {
+		Text  string
+		Title bool // o texto é o título da obra
+	}
 	if err := v.read(&in); err != nil {
 		return nil, err
 	}
-	text, err := s.toPortuguese(v, in.Text)
+	text, err := s.toPortuguese(v, in.Text, in.Title)
 	return map[string]string{"text": text}, err
 }
 
-func (s *Server) toPortuguese(v *staff, text string) (string, error) {
+func (s *Server) toPortuguese(v *staff, text string, title bool) (string, error) {
 	switch {
 	case s.translate == nil:
 		return "", problem{http.StatusServiceUnavailable, "A tradução não está configurada."}
@@ -178,7 +191,11 @@ func (s *Server) toPortuguese(v *staff, text string) (string, error) {
 	case utf8.RuneCountInString(text) > translate.MaxChars:
 		return "", bad("O texto é longo demais para traduzir.")
 	}
-	out, err := s.translate.Translate(v.r.Context(), text)
+	ask := s.translate.Synopsis
+	if title {
+		ask = s.translate.Title
+	}
+	out, err := ask(v.r.Context(), text)
 	if errors.Is(err, translate.ErrQuota) {
 		return "", problem{http.StatusServiceUnavailable, "A cota de tradução de hoje acabou. Ela volta às 21h, no horário de Brasília."}
 	}
