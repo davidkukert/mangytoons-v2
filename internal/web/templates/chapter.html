@@ -21,7 +21,7 @@
 <div class="wrap narrow">
 <nav class="pager" aria-label="Capítulos">{{with .Data.Prev}}<a class="button quiet" href="/obras/{{$w.Slug}}/{{.}}">Capítulo {{.}}</a>{{end}}{{if .Data.Next}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Next}}">Próximo: capítulo {{.Data.Next}}</a>{{else}}<a class="button quiet" href="/obras/{{$w.Slug}}">Você está em dia. Voltar à obra</a>{{end}}</nav>
 {{if $c.GroupSlug}}<p class="soft center">Traduzido por <a href="/grupos/{{$c.GroupSlug}}">{{$c.GroupName}}</a></p>{{end}}
-<section class="comments" id="comentarios"><h2>Comentários <span class="soft">{{.Data.Total}}</span></h2>
+<section class="comments" id="comentarios"><h2 data-jp="コメント">Comentários <span class="soft">{{.Data.Total}}</span></h2>
 {{if not .User}}<p><a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para comentar</a></p>
 {{else if not .User.Nick}}<p>Para comentar, <a href="/conta?volta={{.Path}}">escolha um apelido</a>.</p>
 {{else if .User.Muted}}<p class="soft">A moderação suspendeu seus comentários.</p>

@@ -1,5 +1,5 @@
 {{define "main"}}<div class="wrap">
-<h1>Catálogo</h1>
+<h1 data-jp="作品一覧">Catálogo</h1>
 <form class="filters" action="/catalogo">
   <label class="wide">Título ou autor<input type="search" name="q" value="{{.Data.F.Query}}" maxlength="100"></label>
   <label>Gênero<select name="genero"><option value="">Todos</option>{{range .Data.Genres}}<option value="{{.Slug}}"{{if eq .Slug $.Data.F.Genre}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
@@ -10,5 +10,5 @@
 </form>
 {{if .Data.Works}}{{template "grid" .Data.Works}}
 {{if or .Data.Prev .Data.Next}}<nav class="pager" aria-label="Páginas do catálogo">{{with .Data.Prev}}<a class="button quiet" href="{{.}}">Anterior</a>{{end}}<span>Página {{.Data.Page}}</span>{{with .Data.Next}}<a class="button quiet" href="{{.}}">Próxima</a>{{end}}</nav>{{end}}
-{{else}}<div class="empty"><h2>Nenhuma obra com estes filtros</h2><p><a class="button quiet" href="/catalogo">Limpar filtros</a></p></div>{{end}}
+{{else}}<div class="empty"><h2 data-jp="しーん">Nenhuma obra com estes filtros</h2><p><a class="button quiet" href="/catalogo">Limpar filtros</a></p></div>{{end}}
 </div>{{end}}
