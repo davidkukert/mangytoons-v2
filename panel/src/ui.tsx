@@ -58,4 +58,5 @@ export function Check({ label, checked, onChange }: { label: string; checked: bo
   return <label className="check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
 }
 
+export const splitLines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 export const splitList = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);

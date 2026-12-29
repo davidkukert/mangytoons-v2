@@ -23,7 +23,9 @@ import (
 	"github.com/davidkukert/mangytoons-v2/internal/auth"
 	"github.com/davidkukert/mangytoons-v2/internal/config"
 	"github.com/davidkukert/mangytoons-v2/internal/media"
+	"github.com/davidkukert/mangytoons-v2/internal/source"
 	"github.com/davidkukert/mangytoons-v2/internal/store"
+	"github.com/davidkukert/mangytoons-v2/internal/translate"
 )
 
 //go:embed templates static
@@ -46,10 +48,14 @@ type Server struct {
 	pages  map[string]*template.Template
 	assets map[string]string // nome → versão
 	issuer string            // origem do Tifaages, para a CSP
+
+	source    *source.Client
+	translate *translate.Client // nil sem a chave
 }
 
 func New(c *config.Config, st *store.Store, a *auth.Auth, m media.Storage) (*Server, error) {
-	s := &Server{cfg: c, store: st, auth: a, media: m, pages: map[string]*template.Template{}, assets: map[string]string{}}
+	s := &Server{cfg: c, store: st, auth: a, media: m, pages: map[string]*template.Template{}, assets: map[string]string{},
+		source: source.New(), translate: translate.New(c.TranslatorKey, c.TranslatorRegion)}
 	u, err := url.Parse(c.Issuer)
 	if err != nil {
 		return nil, err
@@ -426,10 +432,11 @@ func (s *Server) funcs() template.FuncMap {
 			}
 			return u
 		},
-		"label": func(v string) string { return labels[v] },
-		"ago":   ago,
-		"add":   func(a, b int) int { return a + b },
-		"slug":  store.Slug,
+		"label":  func(v string) string { return labels[v] },
+		"ago":    ago,
+		"add":    func(a, b int) int { return a + b },
+		"slug":   store.Slug,
+		"source": source.Link,
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {

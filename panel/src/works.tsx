@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, type Chapter, type Group, labels, type Me, type Work } from "./api";
-import { Check, Field, go, Link, Loading, splitList, submit, useAction, useData } from "./ui";
+import { Check, Field, go, Link, Loading, splitLines, splitList, submit, useAction, useData } from "./ui";
 
 export function Works({ me }: { me: Me }) {
   const { data, error } = useData(() => api<Work[]>("GET", "/obras"));
@@ -8,7 +8,7 @@ export function Works({ me }: { me: Me }) {
   const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const shown = data?.filter((w) => fold(w.title).includes(fold(q)));
   return <>
-    <div className="row"><h1>Obras</h1>{me.edit && <Link to="obras/nova" className="button">Nova obra</Link>}</div>
+    <div className="row"><h1>Obras</h1>{me.edit && <div className="actions"><Link to="importar" className="button quiet">Importar</Link><Link to="obras/nova" className="button">Nova obra</Link></div>}</div>
     {!shown ? <Loading error={error} /> : data!.length === 0
       ? <p className="soft">{me.edit ? "Cadastre a primeira obra para começar." : "Seu grupo ainda não tem obras liberadas. Fale com quem administra o site."}</p>
       : <>
@@ -40,7 +40,7 @@ export function WorkPage({ id, me }: { id: string; me: Me }) {
     <div className={me.edit && !isNew ? "wide-form" : undefined}>
       {me.edit && !isNew && <Cover work={work} reload={reload} />}
       {!isNew && <Chapters data={data} me={me} />}
-      {me.edit && <Form key={id} data={data} reload={reload} />}
+      {me.edit && <Form key={id} data={data} reload={reload} translate={me.translate} />}
       {me.edit && !isNew && <Remove work={work} />}
     </div>
   </>;
@@ -57,15 +57,20 @@ function Cover({ work, reload }: { work: Work; reload: () => void }) {
   </div></aside>;
 }
 
-function Form({ data, reload }: { data: Loaded; reload: () => void }) {
+function Form({ data, reload, translate }: { data: Loaded; reload: () => void; translate: boolean }) {
   const [w, setW] = useState(data.work);
-  const [alt, setAlt] = useState(w.altTitles.join(", "));
+  const [alt, setAlt] = useState(w.altTitles.join("\n"));
   const [genres, setGenres] = useState(w.genres.join(", "));
   const [allowed, setAllowed] = useState(data.allowed);
   const { busy, run, note } = useAction();
+  const translation = useAction();
+  const toPortuguese = () => translation.run(async () => {
+    const { text } = await api<{ text: string }>("POST", "/traduzir", { text: w.synopsis });
+    setW((now) => ({ ...now, synopsis: text }));
+  }, "Sinopse traduzida. Confira e salve a obra.");
   const set = (patch: Partial<Work>) => setW({ ...w, ...patch });
   const save = () => run(async () => {
-    const body = { ...w, altTitles: splitList(alt), genres: splitList(genres), allowed };
+    const body = { ...w, altTitles: splitLines(alt), genres: splitList(genres), allowed };
     const saved = await api<{ id: string }>(w.id ? "PUT" : "POST", w.id ? `/obras/${w.id}` : "/obras", body);
     if (w.id) await reload(); else go(`obras/${saved.id}`);
   }, "Obra salva.");
@@ -73,8 +78,9 @@ function Form({ data, reload }: { data: Loaded; reload: () => void }) {
     <select value={w[key]} onChange={(e) => set({ [key]: e.target.value })}>{values.map((v) => <option key={v} value={v}>{labels[v]}</option>)}</select>;
   return <section><h2>Dados da obra</h2><form className="stack" onSubmit={submit(save)}>
     <Field label="Título"><input required maxLength={300} value={w.title} onChange={(e) => set({ title: e.target.value })} /></Field>
-    <Field label="Outros títulos" hint="Separe com vírgulas."><input value={alt} onChange={(e) => setAlt(e.target.value)} /></Field>
-    <Field label="Sinopse"><textarea rows={5} value={w.synopsis} onChange={(e) => set({ synopsis: e.target.value })} /></Field>
+    <Field label="Outros títulos" hint="Um por linha."><textarea rows={3} value={alt} onChange={(e) => setAlt(e.target.value)} /></Field>
+    <Field label="Sinopse"><textarea rows={5} value={w.synopsis} onChange={(e) => set({ synopsis: e.target.value })} disabled={translation.busy} /></Field>
+    {translate && <div className="actions"><button type="button" className="button quiet small" disabled={translation.busy || !w.synopsis.trim()} onClick={toPortuguese}>{translation.busy ? "Traduzindo…" : "Traduzir para português"}</button>{translation.note}</div>}
     <div className="cols">
       <Field label="Roteiro"><input value={w.author} onChange={(e) => set({ author: e.target.value })} /></Field>
       <Field label="Arte"><input value={w.artist} onChange={(e) => set({ artist: e.target.value })} /></Field>

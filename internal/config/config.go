@@ -21,6 +21,9 @@ type Config struct {
 	MediaDir string // pasta local; alternativa ao S3
 	MediaURL string // endereço público do bucket
 	S3       S3
+
+	TranslatorKey    string // Azure Translator; vazio desliga a tradução
+	TranslatorRegion string
 }
 
 type S3 struct{ Endpoint, Region, Bucket, AccessKey, SecretKey string }
@@ -39,6 +42,8 @@ func Load() (*Config, error) {
 		MediaURL:     strings.TrimRight(os.Getenv("MEDIA_URL"), "/"),
 		S3: S3{Endpoint: os.Getenv("S3_ENDPOINT"), Region: env("S3_REGION", "auto"), Bucket: os.Getenv("S3_BUCKET"),
 			AccessKey: os.Getenv("S3_ACCESS_KEY"), SecretKey: os.Getenv("S3_SECRET_KEY")},
+		TranslatorKey:    os.Getenv("AZURE_TRANSLATOR_KEY"),
+		TranslatorRegion: os.Getenv("AZURE_TRANSLATOR_REGION"),
 	}
 	required := [][2]string{{"APP_URL", c.AppURL}, {"DATABASE_URL", c.DatabaseURL}, {"OIDC_ISSUER", c.Issuer},
 		{"OIDC_CLIENT_ID", c.ClientID}, {"OIDC_CLIENT_SECRET", c.ClientSecret}}

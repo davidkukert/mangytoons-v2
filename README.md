@@ -9,6 +9,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 - **Comentários** por capítulo, com respostas, aviso de spoiler e denúncia.
 - **Listas** de obras, privadas ou públicas.
 - **Grupos** de tradução, com página própria. A equipe publica capítulos nas obras liberadas para ela.
+- **Importação** dos dados e da capa de uma obra do MangaDex, com sinopse e gêneros em português. Não traz capítulos.
 - **Painel** em `/painel/`: obras, capítulos com data marcada, envio e ordem das páginas, grupos e denúncias.
 
 Por enquanto não tem moedas, assinaturas, anúncios nem aplicativo Android.
@@ -63,6 +64,15 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
 **Sem R2:** defina `MEDIA_DIR=/dados` no lugar de `MEDIA_URL` e das variáveis `S3_`, com um volume em `/dados`. As imagens passam pela VPS, entram no backup do Tifaploy, e o app para por alguns segundos a cada deploy. A pasta precisa aceitar escrita do usuário 65532.
 
+**Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
+
+**Tradução das sinopses (opcional).** Muitas obras do MangaDex já têm sinopse em português. Para traduzir as outras, crie no [portal do Azure](https://portal.azure.com) um recurso **Translator** no plano **F0**, que é grátis até 2 milhões de caracteres por mês e, passando disso, para de traduzir até o mês seguinte em vez de cobrar. Em **Keys and Endpoint**, copie a chave e a região para o app:
+
+| Variável | Valor |
+| --- | --- |
+| `AZURE_TRANSLATOR_KEY` | a chave 1 |
+| `AZURE_TRANSLATOR_REGION` | a região, como `brazilsouth`; deixe vazia se for `global` |
+
 **Backup.** O do Tifaploy copia o banco. As imagens ficam só no R2.
 
 Trocar o `OIDC_CLIENT_SECRET` faz a equipe entrar de novo. As migrações rodam ao iniciar, com a versão anterior ainda no ar, então não podem quebrar o código dela.
@@ -87,5 +97,7 @@ Sem a variável, os testes que usam banco são pulados.
 | `internal/web` | Páginas do leitor, em HTML pronto no servidor, e a API do painel |
 | `internal/store` | PostgreSQL e migrações |
 | `internal/auth` | Login pelo Tifaages |
+| `internal/source` | Leitura do MangaDex |
+| `internal/translate` | Tradução pelo Azure |
 | `internal/media` | Imagens no R2 ou em pasta |
 | `panel` | Painel, em React e TypeScript |

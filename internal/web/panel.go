@@ -109,6 +109,9 @@ func (s *Server) panelAPI() map[string]apiHandler {
 		"GET " + p + "/eu":                      s.apiMe,
 		"GET " + p + "/obras":                   s.apiWorks,
 		"POST " + p + "/obras":                  editor(s.apiSaveWork),
+		"GET " + p + "/importar":                editor(s.apiSearchSource),
+		"POST " + p + "/importar/{id}":          editor(s.apiImport),
+		"POST " + p + "/traduzir":               editor(s.apiTranslate),
 		"GET " + p + "/obras/{id}":              s.apiWork,
 		"PUT " + p + "/obras/{id}":              editor(s.apiSaveWork),
 		"DELETE " + p + "/obras/{id}":           editor(func(v *staff) (any, error) { return nil, s.store.DeleteWork(v.r.Context(), v.r.PathValue("id")) }),
@@ -142,7 +145,7 @@ func (s *Server) panelAPI() map[string]apiHandler {
 
 func (s *Server) apiMe(v *staff) (any, error) {
 	groups, err := s.store.GroupsOf(v.r.Context(), v.user.UserID, "")
-	return map[string]any{"name": v.user.Name, "edit": v.edit, "moderate": v.moderate, "groups": groups}, err
+	return map[string]any{"name": v.user.Name, "edit": v.edit, "moderate": v.moderate, "translate": s.translate != nil, "groups": groups}, err
 }
 
 type workOut struct {
@@ -202,7 +205,7 @@ func (s *Server) apiSaveWork(v *staff) (any, error) {
 		return nil, err
 	}
 	w := in.Work
-	w.ID, w.Title = v.r.PathValue("id"), strings.TrimSpace(w.Title)
+	w.ID, w.Title, w.MangaDex = v.r.PathValue("id"), strings.TrimSpace(w.Title), ""
 	if w.Slug = store.Slug(w.Slug); w.Slug == "" {
 		w.Slug = store.Slug(w.Title)
 	}
