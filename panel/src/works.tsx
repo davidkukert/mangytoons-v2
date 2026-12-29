@@ -6,7 +6,7 @@ export function Works({ me }: { me: Me }) {
   const { data, error } = useData(() => api<Work[]>("GET", "/obras"));
   const [q, setQ] = useState("");
   const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const shown = data?.filter((w) => fold(w.title).includes(fold(q)));
+  const shown = data?.filter((w) => [w.title, ...w.altTitles].some((t) => fold(t).includes(fold(q))));
   return <>
     <div className="row"><h1>Obras</h1>{me.edit && <div className="actions"><Link to="importar" className="button quiet">Importar</Link><Link to="obras/nova" className="button">Nova obra</Link></div>}</div>
     {!shown ? <Loading error={error} /> : data!.length === 0
@@ -75,6 +75,14 @@ function Form({ data, reload, translate }: { data: Loaded; reload: () => void; t
     const { text } = await api<{ text: string }>("POST", "/traduzir", { text: w.synopsis });
     setW((now) => ({ ...now, synopsis: text }));
   }, "Sinopse traduzida. Confira e salve a obra.");
+  const naming = useAction();
+  const titleToPortuguese = () => naming.run(async () => {
+    const original = w.title.trim();
+    const { text } = await api<{ text: string }>("POST", "/traduzir", { text: original, title: true });
+    if (text === original) return;
+    setW((now) => ({ ...now, title: text }));
+    setAlt((now) => [original, ...splitLines(now).filter((t) => t !== original && t !== text)].join("\n"));
+  }, "Confira o título e salve a obra. Se ele mudou, o anterior foi para Outros títulos.");
   const set = (patch: Partial<Work>) => setW({ ...w, ...patch });
   const save = () => run(async () => {
     const body = { ...w, altTitles: splitLines(alt), genres: splitList(genres), allowed };
@@ -84,10 +92,11 @@ function Form({ data, reload, translate }: { data: Loaded; reload: () => void; t
   const select = (key: "kind" | "status" | "direction", values: string[]) =>
     <select value={w[key]} onChange={(e) => set({ [key]: e.target.value })}>{values.map((v) => <option key={v} value={v}>{labels[v]}</option>)}</select>;
   return <section aria-label="Dados da obra"><form className="stack" onSubmit={submit(save)}>
-    <Field label="Título"><input required maxLength={300} value={w.title} onChange={(e) => set({ title: e.target.value })} /></Field>
+    <Field label="Título"><input required maxLength={300} value={w.title} onChange={(e) => set({ title: e.target.value })} disabled={naming.busy} /></Field>
+    {translate && <div className="actions"><button type="button" className="button quiet small" disabled={naming.busy || !w.title.trim()} onClick={titleToPortuguese}>{naming.busy ? "Traduzindo…" : "Traduzir título"}</button>{naming.note}</div>}
     <Field label="Outros títulos" hint="Um por linha."><textarea rows={3} value={alt} onChange={(e) => setAlt(e.target.value)} /></Field>
     <Field label="Sinopse"><textarea rows={5} value={w.synopsis} onChange={(e) => set({ synopsis: e.target.value })} disabled={translation.busy} /></Field>
-    {translate && <div className="actions"><button type="button" className="button quiet small" disabled={translation.busy || !w.synopsis.trim()} onClick={toPortuguese}>{translation.busy ? "Traduzindo…" : "Traduzir para português"}</button>{translation.note}</div>}
+    {translate && <div className="actions"><button type="button" className="button quiet small" disabled={translation.busy || !w.synopsis.trim()} onClick={toPortuguese}>{translation.busy ? "Traduzindo…" : "Traduzir sinopse"}</button>{translation.note}</div>}
     <div className="cols">
       <Field label="Roteiro"><input value={w.author} onChange={(e) => set({ author: e.target.value })} /></Field>
       <Field label="Arte"><input value={w.artist} onChange={(e) => set({ artist: e.target.value })} /></Field>
