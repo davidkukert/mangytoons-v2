@@ -4,7 +4,6 @@
 .wide-form > section { grid-column: 1; min-width: 0; }
 .crumbs { margin: 0 0 1rem; color: var(--soft); }
 .crumbs a { color: var(--soft); }
-main h1 { font-size: clamp(1.9rem, 4vw, 3rem); }
 .field { display: grid; gap: .3rem; align-content: start; font-weight: 600; }
 .field input, .field select, .field textarea { font-weight: 400; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }

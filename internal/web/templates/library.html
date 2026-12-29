@@ -1,4 +1,4 @@
-{{define "main"}}<div class="wrap"><h1>Biblioteca</h1>
-{{with .Data.Resumes}}<section><h2>Continue lendo</h2>{{template "resumes" .}}</section>{{end}}
-<section><h2>Obras salvas</h2>{{if .Data.Works}}{{template "grid" .Data.Works}}{{else}}<div class="empty"><p>Salve uma obra para acompanhar os capítulos novos por aqui.</p><p><a class="button" href="/catalogo">Ver catálogo</a></p></div>{{end}}</section>
+{{define "main"}}<div class="wrap"><h1 data-jp="本棚">Biblioteca</h1>
+{{with .Data.Resumes}}<section><h2 data-jp="続きを読む">Continue lendo</h2>{{template "resumes" .}}</section>{{end}}
+<section><h2 data-jp="お気に入り">Obras salvas</h2>{{if .Data.Works}}{{template "grid" .Data.Works}}{{else}}<div class="empty"><p>Salve uma obra para acompanhar os capítulos novos por aqui.</p><p><a class="button" href="/catalogo">Ver catálogo</a></p></div>{{end}}</section>
 </div>{{end}}

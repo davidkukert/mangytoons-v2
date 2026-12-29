@@ -1,4 +1,4 @@
-{{define "main"}}<div class="wrap"><h1>Listas</h1>
+{{define "main"}}<div class="wrap"><h1 data-jp="リスト">Listas</h1>
 {{if .User}}<section><h2>Suas listas</h2>{{with .Data.Mine}}{{template "listcards" .}}{{else}}<p class="soft">Você ainda não criou nenhuma.</p>{{end}}
 <details class="box" id="nova"{{if not .Data.Mine}} open{{end}}><summary>Nova lista</summary>
 <form class="stack" method="post" action="/listas"><input type="hidden" name="volta" value="/listas">
