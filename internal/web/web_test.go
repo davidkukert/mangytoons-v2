@@ -497,6 +497,11 @@ func TestRequests(t *testing.T) {
 	s.get("", "/entrar/retorno?code=x&state=", 400)
 	s.get("", "/listas/nao-e-uuid", 404)
 	s.get("", "/catalogo?q=%00%ff", 200)
+	w = httptest.NewRecorder()
+	s.h.ServeHTTP(w, httptest.NewRequest("GET", "http://www.site.test/catalogo?q=a%20b", nil))
+	if to := w.Header().Get("Location"); w.Code != 308 || to != "http://site.test/catalogo?q=a%20b" {
+		t.Error("www:", w.Code, to)
+	}
 }
 
 func TestLocal(t *testing.T) {
