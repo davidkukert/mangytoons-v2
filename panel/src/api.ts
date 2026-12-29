@@ -4,7 +4,7 @@ export type Hit = { id: string; title: string; label: string; thumb: string; por
 export type Work = {
   id: string; slug: string; title: string; altTitles: string[]; synopsis: string; author: string; artist: string;
   kind: string; status: string; direction: string; adult: boolean; published: boolean; genres: string[];
-  chapters: number; latest: string | null; coverUrl: string;
+  mangadex?: string; chapters: number; latest: string | null; coverUrl: string;
 };
 export type Chapter = { id: string; workId: string; groupId: string | null; groupName: string | null; number: string; title: string; publishedAt: string | null; pages: number };
 export type Page = { id: string; url: string; width: number; height: number };
