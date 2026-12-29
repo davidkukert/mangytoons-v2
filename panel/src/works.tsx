@@ -6,7 +6,7 @@ export function Works({ me }: { me: Me }) {
   const { data, error } = useData(() => api<Work[]>("GET", "/obras"));
   const [q, setQ] = useState("");
   const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const shown = data?.filter((w) => fold(w.title).includes(fold(q)));
+  const shown = data?.filter((w) => [w.title, ...w.altTitles].some((t) => fold(t).includes(fold(q))));
   return <>
     <div className="row"><h1>Obras</h1>{me.edit && <div className="actions"><Link to="importar" className="button quiet">Importar</Link><Link to="obras/nova" className="button">Nova obra</Link></div>}</div>
     {!shown ? <Loading error={error} /> : data!.length === 0
