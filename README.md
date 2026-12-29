@@ -60,6 +60,8 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
    No painel do Tifaages, cujo endereço o comando mostra, crie o papel com as permissões acima e dê a você mesmo. Depois saia do site, entre de novo e abra `https://mangytoons.com/painel/`.
 
+**Deploy automático.** No Tifaploy, abra o app, aba **Deploy automático**, e copie o endereço do **Webhook**. No GitHub, em **Settings, Secrets and variables, Actions**, salve-o como o secret `TIFAPLOY_HOOK`. A cada mudança na `main`, depois dos testes e da imagem pronta, o GitHub pede ao Tifaploy que publique a `latest`. O endereço vale como senha. Sem o secret, o deploy continua manual.
+
 **Cloudflare.** O proxy pode ficar ligado no site e nas imagens, com SSL em **Full (strict)**. O site manda não guardar as páginas em cache e guardar as imagens e os arquivos estáticos por um ano; não crie uma regra de "Cache Everything" no domínio do site, porque ela misturaria páginas de pessoas diferentes.
 
 **Sem R2:** defina `MEDIA_DIR=/dados` no lugar de `MEDIA_URL` e das variáveis `S3_`, com um volume em `/dados`. As imagens passam pela VPS, entram no backup do Tifaploy, e o app para por alguns segundos a cada deploy. A pasta precisa aceitar escrita do usuário 65532.
