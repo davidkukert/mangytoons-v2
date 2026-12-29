@@ -12,6 +12,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 - **Marcadores** em cada capítulo: o grupo que traduziu e se a tradução usou IA.
 - **Importação** dos dados e da capa de uma obra do MangaDex, com sinopse e gêneros em português. Não traz capítulos.
 - **Envio em massa** de capítulos por `.zip`, `.cbz`, `.rar`, `.cbr`, `.7z`, `.cb7` ou `.tar`.
+- **Edição em massa** de capítulos: grupo, marca de IA e publicação de todos os marcados.
 - **Painel** em `/painel/`: obras, capítulos com data marcada, envio e ordem das páginas, grupos e denúncias.
 
 Por enquanto não tem moedas, assinaturas, anúncios nem aplicativo Android.
