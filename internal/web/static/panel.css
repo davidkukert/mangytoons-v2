@@ -20,6 +20,7 @@ legend { font-weight: 600; padding: 0 .4rem; }
 .items span:not(.tag):not(.nocover) { flex: 1; }
 .items strong, .items small { display: block; }
 .items img, .nocover { width: 48px; height: 68px; object-fit: cover; border-radius: 3px; background: var(--raise); flex: none; }
+.items .button { flex: none; }
 .tag { padding: .15rem .55rem; border-radius: 3px; background: var(--raise); font-size: .85rem; font-weight: 600; }
 .coverbox { display: grid; gap: var(--gap); }
 .coverbox img, .nocover.big { width: 100%; height: auto; aspect-ratio: 320 / 456; object-fit: cover; border-radius: 4px; }

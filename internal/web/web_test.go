@@ -25,9 +25,10 @@ import (
 
 type site struct {
 	*testing.T
-	h  http.Handler
-	st *store.Store
-	db *pgx.Conn
+	h   http.Handler
+	srv *Server
+	st  *store.Store
+	db  *pgx.Conn
 }
 
 // open cria um schema só para o teste e o apaga no fim.
@@ -79,7 +80,7 @@ func open(t *testing.T) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &site{t, s.Handler(), st, db}
+	return &site{t, s.Handler(), s, st, db}
 }
 
 func (s *site) login(name string, permissions ...string) string {

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { api, type Me } from "./api";
 import { ChapterPage } from "./chapter";
 import { GroupPage, Groups } from "./groups";
+import { Import } from "./import";
 import { Reports } from "./reports";
 import { Link, Loading, useData } from "./ui";
 import { WorkPage, Works } from "./works";
@@ -10,6 +11,7 @@ import { WorkPage, Works } from "./works";
 function Screen({ path, me }: { path: string; me: Me }) {
   const [area, id] = path.split("/");
   const catalog = me.edit || me.groups.length > 0;
+  if (me.edit && area === "importar") return <Import />;
   if (catalog && area === "obras" && id) return <WorkPage key={id} id={id} me={me} />;
   if (catalog && area === "capitulos" && id) return <ChapterPage key={id} id={id} me={me} />;
   if (me.edit && area === "grupos") return id ? <GroupPage key={id} id={id} /> : <Groups />;
