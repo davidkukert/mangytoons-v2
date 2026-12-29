@@ -6,13 +6,13 @@ export function go(to: string) {
   scrollTo(0, 0);
 }
 
-export function Link({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+export function Link({ to, children, className, current }: { to: string; children: ReactNode; className?: string; current?: boolean }) {
   const click = (e: MouseEvent) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     e.preventDefault();
     go(to);
   };
-  return <a href={`/painel/${to}`} onClick={click} className={className}>{children}</a>;
+  return <a href={`/painel/${to}`} onClick={click} className={className} aria-current={current ? "page" : undefined}>{children}</a>;
 }
 
 // useData busca ao abrir a tela e de novo quando a chave muda ou reload é chamado.

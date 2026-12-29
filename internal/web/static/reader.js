@@ -3,6 +3,7 @@ const reader = document.querySelector(".reader");
 const pages = [...reader.querySelectorAll(".pages img")];
 const { chapter, direction, track, next, prev } = reader.dataset;
 const count = reader.querySelector(".count");
+const meter = reader.querySelector(".meter i");
 const modeButton = reader.querySelector("[data-mode]");
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const key = `leitura-${direction}`;
@@ -20,6 +21,7 @@ const save = () => {
 const mark = (n) => {
   current = n;
   count.textContent = `${n} de ${pages.length}`;
+  meter.style.transform = `scaleX(${n / pages.length})`;
   clearTimeout(timer);
   timer = setTimeout(save, n === pages.length ? 0 : 1500);
 };
@@ -39,7 +41,7 @@ const show = (n) => {
 
 const apply = () => {
   reader.classList.toggle("paged", paged);
-  modeButton.textContent = paged ? "Ler em rolagem" : "Ler página a página";
+  modeButton.textContent = paged ? "Rolagem" : "Páginas";
   if (paged) return show(current);
   pages.forEach((p) => (p.hidden = false));
   if (current > 1) pages[current - 1].scrollIntoView();
@@ -69,4 +71,4 @@ addEventListener("keydown", (e) => {
   if (paged) { e.preventDefault(); show(current + side * forward); }
 });
 reader.querySelector("[data-jump]").addEventListener("change", (e) => location.assign(e.target.value));
-if (!location.hash) apply(); else { paged = false; modeButton.textContent = "Ler página a página"; count.hidden = true; }
+if (!location.hash) apply(); else { paged = false; modeButton.textContent = "Páginas"; count.hidden = true; }

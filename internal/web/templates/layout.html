@@ -11,47 +11,57 @@
 {{with .Image}}<meta property="og:image" content="{{absolute .}}">{{end}}
 <link rel="canonical" href="{{.URL}}">
 <link rel="icon" href="{{asset "favicon.svg"}}" type="image/svg+xml">
+<meta name="theme-color" content="#111111">
+<link rel="preload" href="/static/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "style.css"}}">
-<script src="{{asset "theme.js"}}"></script>
 <script src="{{asset "site.js"}}" defer></script>
 </head>
 <body class="on-{{.Section}}">
 <a class="skip" href="#conteudo">Ir para o conteúdo</a>
 <header class="top">
-  <div class="wrap">
-    <a class="brand" href="/"><img src="{{asset "favicon.svg"}}" alt="" width="30" height="30"><span>Mangytoons</span></a>
-    <nav aria-label="Principal">
-      <a href="/catalogo"{{if eq .Section "catalog"}} aria-current="page"{{end}}>Catálogo</a>
-      <a href="/listas"{{if eq .Section "lists"}} aria-current="page"{{end}}>Listas</a>
-      <a href="/biblioteca"{{if eq .Section "library"}} aria-current="page"{{end}}>Biblioteca</a>
-    </nav>
-    <form class="search" action="/catalogo" role="search"><input type="search" name="q" placeholder="Buscar obra ou autor" aria-label="Buscar obra ou autor" maxlength="100"></form>
-    <button class="icon" type="button" data-theme-toggle aria-label="Trocar entre tema claro e escuro"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18V3Z"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-    {{if .User}}
-    <details class="menu">
-      <summary>{{if .User.Nick}}{{.User.Nick}}{{else}}Conta{{end}}</summary>
-      <div>
-        <a href="/conta">Sua conta</a>
-        {{if .Staff}}<a href="/painel/">Painel</a>{{end}}
-        <form method="post" action="/sair"><button>Sair</button></form>
-      </div>
-    </details>
-    {{else}}<a class="button small" href="/entrar?volta={{.Path}}">Entrar</a>{{end}}
-  </div>
+  <a class="brand" href="/"><img src="{{asset "favicon.svg"}}" alt="" width="34" height="34"><span>Mangytoons</span></a>
+  <form class="search" action="/catalogo" role="search">{{template "icon" "search"}}<input type="search" name="q" placeholder="Buscar obra ou autor" aria-label="Buscar obra ou autor" maxlength="100"></form>
+  {{if .User}}
+  <details class="menu">
+    <summary>{{if .User.Nick}}{{.User.Nick}}{{else}}Conta{{end}}</summary>
+    <div>
+      <a href="/conta">Sua conta</a>
+      {{if .Staff}}<a href="/painel/">Painel</a>{{end}}
+      <form method="post" action="/sair"><button>Sair</button></form>
+    </div>
+  </details>
+  {{else}}<a class="button small" href="/entrar?volta={{.Path}}">Entrar</a>{{end}}
 </header>
+<nav class="rail" aria-label="Principal">
+  <a href="/"{{if eq .Section "home"}} aria-current="page"{{end}}>{{template "icon" "home"}}Início</a>
+  <a href="/catalogo"{{if eq .Section "catalog"}} aria-current="page"{{end}}>{{template "icon" "grid"}}Catálogo</a>
+  <a href="/listas"{{if eq .Section "lists"}} aria-current="page"{{end}}>{{template "icon" "stack"}}Listas</a>
+  <a href="/biblioteca"{{if eq .Section "library"}} aria-current="page"{{end}}>{{template "icon" "bookmark"}}Biblioteca</a>
+</nav>
 <main id="conteudo">{{template "main" .}}</main>
-<footer><div class="wrap">Mangytoons</div></footer>
 </body>
 </html>{{end}}
 
-{{define "cover"}}{{if .cover}}<img class="cover" src="{{cover .cover 320}}" srcset="{{cover .cover 320}} 320w, {{cover .cover 640}} 640w" sizes="{{.sizes}}" alt="" width="320" height="456"{{if .lazy}} loading="lazy"{{end}}>{{else}}<span class="cover blank" aria-hidden="true">{{.title}}</span>{{end}}{{end}}
+{{define "icon"}}<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+{{- if eq . "home"}}<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>
+{{- else if eq . "grid"}}<path d="M4 4h7v10H4zM15 4h5v5h-5zM15 13h5v7h-5zM4 18h7v2H4z"/>
+{{- else if eq . "stack"}}<path d="M4 9h11v11H4zM8 5h12v12"/>
+{{- else if eq . "bookmark"}}<path d="M6 4h12v16l-6-4.5L6 20z"/>
+{{- else if eq . "search"}}<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>
+{{- else if eq . "back"}}<path d="M14 5l-7 7 7 7"/>{{end}}</svg>{{end}}
+
+{{define "cover"}}{{if .cover}}<img class="cover" src="{{cover .cover 320}}" srcset="{{cover .cover 320}} 320w, {{cover .cover 640}} 640w, {{cover .cover 1080}} 1080w" sizes="{{.sizes}}" alt="" width="320" height="456"{{if .lazy}} loading="lazy"{{end}}>{{else}}<span class="cover blank" aria-hidden="true">{{.title}}</span>{{end}}{{end}}
 
 {{define "grid"}}<ul class="grid">{{range $i, $w := .}}
 <li><a class="card" href="/obras/{{.Slug}}">
-  {{template "cover" (dict "cover" .Cover "title" .Title "sizes" "(max-width: 600px) 45vw, 190px" "lazy" (gt $i 5))}}
+  <span class="frame">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "(max-width: 600px) 46vw, 230px" "lazy" (gt $i 5))}}<small>{{label .Kind}}{{if .Adult}} 18+{{end}}</small></span>
   <strong>{{.Title}}</strong>
-  <small>{{label .Kind}}{{if .Adult}} · 18+{{end}}</small>
-</a>{{if .Latest}}<a class="latest" href="/obras/{{.Slug}}/{{.Latest}}"><span>Capítulo {{.Latest}}</span><time datetime="{{.LatestAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .LatestAt}}</time></a>{{end}}</li>{{end}}
+</a>{{if .Latest}}<a class="latest" href="/obras/{{.Slug}}/{{.Latest}}">Capítulo {{.Latest}}</a>{{end}}</li>{{end}}
+</ul>{{end}}
+
+{{define "updates"}}<ul class="updates">{{range $i, $w := .}}
+<li><a class="what" href="/obras/{{.Slug}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "64px" "lazy" (gt $i 7))}}<span><strong>{{.Title}}</strong><small>{{label .Kind}}{{if .Adult}} 18+{{end}}</small></span></a>
+{{if .Latest}}<a class="go" href="/obras/{{.Slug}}/{{.Latest}}"><b>Cap. {{.Latest}}</b><time datetime="{{.LatestAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .LatestAt}}</time></a>{{end}}</li>{{end}}
 </ul>{{end}}
 
 {{define "resumes"}}<ul class="resumes">{{range .}}
@@ -63,6 +73,6 @@
 </ul>{{end}}
 
 {{define "listcards"}}<ul class="lists">{{range .}}
-<li><a href="/listas/{{.ID}}"><span class="stack">{{range .Covers}}<img src="{{cover . 320}}" alt="" width="64" height="91" loading="lazy">{{end}}</span>
-<span><strong>{{.Title}}</strong><small>{{plural .Works "obra" "obras"}}{{if .Nick}} · por {{.Nick}}{{end}}{{if not .Public}} · só você vê{{end}}{{if .Hidden}} · tirada do ar pela moderação{{end}}</small></span></a></li>{{end}}
+<li><a href="/listas/{{.ID}}"><span class="strip">{{range .Covers}}<img src="{{cover . 320}}" alt="" width="320" height="456" loading="lazy">{{end}}</span>
+<strong>{{.Title}}</strong><small>{{plural .Works "obra" "obras"}}{{if .Nick}}, por {{.Nick}}{{end}}{{if not .Public}}. Só você vê{{end}}{{if .Hidden}}. Tirada do ar pela moderação{{end}}</small></a></li>{{end}}
 </ul>{{end}}

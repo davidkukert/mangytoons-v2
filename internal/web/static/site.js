@@ -1,9 +1,3 @@
-document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
-  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem("tema", theme); } catch {}
-});
-
 // Menus: fecham com Esc ou com um clique fora.
 const close = (keep) => document.querySelectorAll("details.menu[open]").forEach((d) => d.contains(keep) || (d.open = false));
 document.addEventListener("click", (e) => close(e.target));

@@ -32,8 +32,11 @@ func (s *Server) home(v *visit) error {
 		}
 	}
 	return s.render(v, "home", view{Desc: "Leia mangás, manhwas, manhuas e webtoons em português.",
-		Data: map[string]any{"Latest": latest, "Genres": genres, "Resumes": resumes}})
+		Data: map[string]any{"Latest": latest, "Panels": latest[:min(5, len(latest))], "Sizes": panelSizes, "Genres": genres, "Resumes": resumes}})
 }
+
+// Largura de cada quadro do início, para o navegador escolher a cópia da capa.
+var panelSizes = []string{"(max-width: 860px) 100vw, 640px", "(max-width: 860px) 50vw, 330px", "(max-width: 860px) 50vw, 330px", "(max-width: 860px) 50vw, 330px", "(max-width: 860px) 50vw, 330px"}
 
 const perPage = 30
 
