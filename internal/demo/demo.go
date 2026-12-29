@@ -65,11 +65,11 @@ func Load(ctx context.Context, st *store.Store, files media.Storage) error {
 				return err
 			}
 			for p := range art {
-				page, err := media.SavePage(ctx, files, art[(n+p)%len(art)])
+				pages, err := media.SavePage(ctx, files, art[(n+p)%len(art)])
 				if err != nil {
 					return err
 				}
-				if _, err := st.AddPage(ctx, chapter, *page); err != nil {
+				if _, err := st.AddPages(ctx, chapter, pages); err != nil {
 					return err
 				}
 			}

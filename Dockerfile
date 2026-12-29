@@ -12,6 +12,8 @@ RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 COPY --from=panel /src/internal/web/static/panel.js internal/web/static/panel.js
+# Sem nodynamic, o conversor de WebP procura uma libwebp do sistema, e o binário não abre nesta imagem final.
+ENV GOFLAGS=-tags=nodynamic
 ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w" -o /mangytoons ./cmd/mangytoons
 

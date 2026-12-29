@@ -64,6 +64,8 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
 **Sem R2:** defina `MEDIA_DIR=/dados` no lugar de `MEDIA_URL` e das variáveis `S3_`, com um volume em `/dados`. As imagens passam pela VPS, entram no backup do Tifaploy, e o app para por alguns segundos a cada deploy. A pasta precisa aceitar escrita do usuário 65532.
 
+**Formato das imagens.** Tudo o que entra em JPEG ou PNG vira WebP, na menor versão sem diferença visível para o original; a em preto e branco costuma ficar idêntica. Um WebP só é refeito se encolher pelo menos um quarto. O arquivo original não é guardado. A conversão é feita uma por vez e, com páginas comuns, usa cerca de 500 MB de memória por alguns segundos; no limite de 35 megapixels, perto de 1 GB. Deixe essa folga se limitar a memória do app no Tifaploy.
+
 **Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
 
 **Tradução das sinopses (opcional).** Muitas obras do MangaDex já têm sinopse em português. Para traduzir as outras, crie no [portal do Azure](https://portal.azure.com) um recurso **Translator** no plano **F0**, que é grátis até 2 milhões de caracteres por mês e, passando disso, para de traduzir até o mês seguinte em vez de cobrar. Em **Keys and Endpoint**, copie a chave e a região para o app:
@@ -82,6 +84,7 @@ Trocar o `OIDC_CLIENT_SECRET` faz a equipe entrar de novo. As migrações rodam 
 Precisa de Go 1.27, Bun, Docker e um Tifaages local, como explica o README dele. Crie o app no tenant com `-redirect http://localhost:8090/entrar/retorno -logout-redirect http://localhost:8090/`.
 
 ```sh
+export GOFLAGS=-tags=nodynamic                # sempre a mesma libwebp, a que vai em produção
 docker compose up -d
 cp .env.example .env                          # preencha o OIDC_
 (cd panel && bun install && bun run build)    # gera internal/web/static/panel.js
@@ -97,7 +100,7 @@ Sem a variável, os testes que usam banco são pulados.
 | `internal/web` | Páginas do leitor, em HTML pronto no servidor, e a API do painel |
 | `internal/store` | PostgreSQL e migrações |
 | `internal/auth` | Login pelo Tifaages |
+| `internal/media` | Conversão para WebP e imagens no R2 ou em pasta |
 | `internal/source` | Leitura do MangaDex |
 | `internal/translate` | Tradução pelo Azure |
-| `internal/media` | Imagens no R2 ou em pasta |
 | `panel` | Painel, em React e TypeScript |

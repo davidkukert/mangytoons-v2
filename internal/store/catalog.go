@@ -237,15 +237,22 @@ func (s *Store) Pages(ctx context.Context, chapterID string) ([]Page, error) {
 	return list[Page](ctx, s, `SELECT id::text, key, width, height FROM pages WHERE chapter_id = $1 ORDER BY position`, chapterID)
 }
 
-func (s *Store) AddPage(ctx context.Context, chapterID string, p media.Page) (*Page, error) {
-	out := &Page{Key: p.Key, Width: p.Width, Height: p.Height}
+// AddPages põe as páginas no fim do capítulo.
+func (s *Store) AddPages(ctx context.Context, chapterID string, pages []media.Page) ([]Page, error) {
+	out := make([]Page, len(pages))
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM chapters WHERE id = $1 FOR UPDATE`, chapterID); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `INSERT INTO pages (chapter_id, position, key, width, height)
-			VALUES ($1, (SELECT coalesce(max(position), 0) + 1 FROM pages WHERE chapter_id = $1), $2, $3, $4) RETURNING id::text`,
-			chapterID, p.Key, p.Width, p.Height).Scan(&out.ID)
+		for i, p := range pages {
+			out[i] = Page{Key: p.Key, Width: p.Width, Height: p.Height}
+			if err := tx.QueryRow(ctx, `INSERT INTO pages (chapter_id, position, key, width, height)
+				VALUES ($1, (SELECT coalesce(max(position), 0) + 1 FROM pages WHERE chapter_id = $1), $2, $3, $4) RETURNING id::text`,
+				chapterID, p.Key, p.Width, p.Height).Scan(&out[i].ID); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return out, clean(err)
 }

@@ -329,6 +329,14 @@ type pageOut struct {
 	URL string `json:"url"`
 }
 
+func (s *Server) pagesOut(pages []store.Page) []pageOut {
+	out := make([]pageOut, len(pages))
+	for i, p := range pages {
+		out[i] = pageOut{p, s.mediaURL(p.Key)}
+	}
+	return out
+}
+
 func (s *Server) apiChapter(v *staff) (any, error) {
 	c, groups, err := s.ownChapter(v, v.r.PathValue("id"))
 	if err != nil {
@@ -339,11 +347,7 @@ func (s *Server) apiChapter(v *staff) (any, error) {
 		return nil, err
 	}
 	pages, err := s.store.Pages(v.r.Context(), c.ID)
-	out := make([]pageOut, len(pages))
-	for i, p := range pages {
-		out[i] = pageOut{p, s.mediaURL(p.Key)}
-	}
-	return map[string]any{"chapter": c, "groups": groups, "work": workOut{*w, ""}, "pages": out}, err
+	return map[string]any{"chapter": c, "groups": groups, "work": workOut{*w, ""}, "pages": s.pagesOut(pages)}, err
 }
 
 func (s *Server) apiDeleteChapter(v *staff) (any, error) {
@@ -371,11 +375,14 @@ func (s *Server) apiAddPage(v *staff) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.store.AddPage(ctx, c.ID, *saved)
+	pages, err := s.store.AddPages(ctx, c.ID, saved)
 	if err != nil {
-		return nil, errors.Join(err, s.store.Trash(ctx, saved.Key))
+		for _, p := range saved {
+			err = errors.Join(err, s.store.Trash(ctx, p.Key))
+		}
+		return nil, err
 	}
-	return pageOut{*p, s.mediaURL(p.Key)}, nil
+	return s.pagesOut(pages), nil
 }
 
 func (s *Server) apiOrderPages(v *staff) (any, error) {

@@ -1,4 +1,4 @@
-// Package media valida as imagens enviadas e as guarda no R2 (ou outro S3) ou em uma pasta local.
+// Package media converte as imagens enviadas para WebP e as guarda no R2 (ou outro S3) ou em uma pasta local.
 package media
 
 import (
@@ -10,8 +10,8 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/jpeg"
-	_ "image/png" // formatos aceitos
+	_ "image/jpeg" // formatos aceitos
+	_ "image/png"  // formatos aceitos
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -30,7 +30,7 @@ import (
 const (
 	MaxBytes  = 20 << 20
 	maxSide   = 30_000
-	maxPixels = 60_000_000
+	maxPixels = 35_000_000 // cada megapixel custa uns 30 MB de memória na conversão
 	forever   = "public, max-age=31536000, immutable"
 )
 
@@ -115,46 +115,90 @@ type Page struct {
 	Width, Height int
 }
 
-// SavePage guarda o arquivo como veio, depois de conferir formato e tamanho.
-func SavePage(ctx context.Context, s Storage, body []byte) (*Page, error) {
+// SavePage guarda a página em WebP. Uma tira alta demais para o formato vira mais de uma página, na ordem.
+func SavePage(ctx context.Context, s Storage, body []byte) ([]Page, error) {
 	c, format, err := check(body)
 	if err != nil {
 		return nil, err
 	}
-	p := &Page{Key: "paginas/" + name() + "." + format, Width: c.Width, Height: c.Height}
-	return p, s.Put(ctx, p.Key, "image/"+format, body)
+	release, err := acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pages, files, err := optimize(body, format)
+	release()
+	if err != nil {
+		return nil, err
+	}
+	if pages == nil { // animação, guardada como veio
+		pages = []Page{{Width: c.Width, Height: c.Height}}
+	}
+	for i, file := range files {
+		pages[i].Key = "paginas/" + name() + ".webp"
+		if err := s.Put(ctx, pages[i].Key, "image/webp", file); err != nil {
+			for _, p := range pages[:i] {
+				err = errors.Join(err, s.Delete(context.WithoutCancel(ctx), p.Key))
+			}
+			return nil, err
+		}
+	}
+	return pages, nil
 }
 
 // Larguras geradas para cada capa.
 var CoverWidths = []int{320, 640, 1080}
 
-func CoverKey(base string, width int) string { return fmt.Sprintf("%s-%d.jpeg", base, width) }
+// CoverKey dá o arquivo de uma largura. As capas de antes da conversão para WebP não têm a extensão na base.
+func CoverKey(base string, width int) string {
+	if stem, ok := strings.CutSuffix(base, ".webp"); ok {
+		return fmt.Sprintf("%s-%d.webp", stem, width)
+	}
+	return fmt.Sprintf("%s-%d.jpeg", base, width)
+}
 
-// SaveCover gera as cópias da capa e devolve a chave base delas.
+// SaveCover gera as cópias da capa em WebP e devolve a chave base delas.
 func SaveCover(ctx context.Context, s Storage, body []byte) (string, error) {
-	if _, _, err := check(body); err != nil {
+	_, format, err := check(body)
+	if err != nil {
 		return "", err
 	}
-	src, _, err := image.Decode(bytes.NewReader(body))
+	files, err := covers(ctx, body, format)
 	if err != nil {
-		return "", ErrImage("a imagem está corrompida")
+		return "", err
 	}
-	base := "capas/" + name()
-	size := src.Bounds()
-	for _, width := range CoverWidths {
-		w := min(width, size.Dx())
-		dst := image.NewRGBA(image.Rect(0, 0, w, max(1, size.Dy()*w/size.Dx())))
-		draw.Draw(dst, dst.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
-		xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, size, draw.Over, nil)
-		var out bytes.Buffer
-		if err := jpeg.Encode(&out, dst, &jpeg.Options{Quality: 84}); err != nil {
-			return "", err
-		}
-		if err := s.Put(ctx, CoverKey(base, width), "image/jpeg", out.Bytes()); err != nil {
+	base := "capas/" + name() + ".webp"
+	for i, width := range CoverWidths {
+		if err := s.Put(ctx, CoverKey(base, width), "image/webp", files[i]); err != nil {
 			return "", err
 		}
 	}
 	return base, nil
+}
+
+func covers(ctx context.Context, body []byte, format string) ([][]byte, error) {
+	release, err := acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	src, err := decode(body, format)
+	if err != nil {
+		return nil, err
+	}
+	size := src.pix.Bounds()
+	var files [][]byte
+	for _, width := range CoverWidths {
+		w := min(width, size.Dx())
+		dst := image.NewRGBA(image.Rect(0, 0, w, min(webpSide, max(1, size.Dy()*w/size.Dx()))))
+		draw.Draw(dst, dst.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+		xdraw.CatmullRom.Scale(dst, dst.Bounds(), src.pix, size, draw.Over, nil)
+		file, err := (&bitmap{pix: dst, icc: src.icc, flat: src.flat}).encode(0)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, file)
+	}
+	return files, nil
 }
 
 func check(body []byte) (image.Config, string, error) {
@@ -163,7 +207,10 @@ func check(body []byte) (image.Config, string, error) {
 	case err != nil:
 		return c, "", ErrImage("envie uma imagem JPEG, PNG ou WebP")
 	case c.Width < 1 || c.Height < 1 || c.Width > maxSide || c.Height > maxSide || c.Width*c.Height > maxPixels:
-		return c, "", ErrImage("a imagem é grande demais; o limite é de 60 megapixels")
+		return c, "", ErrImage("a imagem é grande demais; o limite é de 35 megapixels")
+	}
+	if c.Width > webpSide {
+		return c, "", ErrImage("a imagem é larga demais; o limite é de 16383 pixels de largura")
 	}
 	return c, format, nil
 }
