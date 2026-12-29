@@ -68,3 +68,24 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar no Tifaploy
+        env:
+          HOOK: ${{ secrets.TIFAPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::Sem o secret TIFAPLOY_HOOK, o deploy continua manual."
+            exit 0
+          fi
+          # O log é público: mostra só o código HTTP, nunca o endereço nem a resposta.
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$HOOK") || true
+          if [ "$code" != 202 ]; then
+            echo "::error::O Tifaploy não aceitou o deploy (HTTP $code). Confira o secret TIFAPLOY_HOOK."
+            exit 1
+          fi
+          echo "Deploy pedido. O resultado aparece no Tifaploy."
