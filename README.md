@@ -31,8 +31,9 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 1. **Login.** No Tifaages, crie um tenant aberto a novos cadastros e o app. Prefira dar ao tenant um domínio próprio antes, porque trocar depois obriga a atualizar o app:
 
    ```sh
-   docker exec CONTAINER /tifaages tenant create -slug mangytoons -name "Mangytoons" -open
-   docker exec CONTAINER /tifaages client create -tenant mangytoons -name "Mangytoons" \
+   T=$(docker ps -qf name=tifa-tifaages-[0-9])   # troque "tifaages" se o app tiver outro nome no Tifaploy
+   docker exec $T /tifaages tenant create -slug mangytoons -name "Mangytoons" -open
+   docker exec $T /tifaages client create -tenant mangytoons -name "Mangytoons" \
      -redirect https://mangytoons.com/entrar/retorno -logout-redirect https://mangytoons.com/
    ```
 
@@ -50,7 +51,13 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
    | `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | do passo 2 |
    | `MEDIA_URL` | `https://img.mangytoons.com` |
 
-5. **Acesso ao painel.** Crie o papel no Tifaages, dê a você mesmo e entre em `https://mangytoons.com/painel/`.
+5. **Acesso ao painel.** Crie a sua conta pelo **Entrar** do site e torne-a administradora do tenant, com o `T` do passo 1:
+
+   ```sh
+   docker exec $T /tifaages user admin -tenant mangytoons -email SEU_EMAIL
+   ```
+
+   No painel do Tifaages, cujo endereço o comando mostra, crie o papel com as permissões acima e dê a você mesmo. Depois saia do site, entre de novo e abra `https://mangytoons.com/painel/`.
 
 **Cloudflare.** O proxy pode ficar ligado no site e nas imagens, com SSL em **Full (strict)**. O site manda não guardar as páginas em cache e guardar as imagens e os arquivos estáticos por um ano; não crie uma regra de "Cache Everything" no domínio do site, porque ela misturaria páginas de pessoas diferentes.
 
