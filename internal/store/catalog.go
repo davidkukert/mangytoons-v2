@@ -196,7 +196,7 @@ type Chapter struct {
 // PublicChapters lista do mais novo ao mais antigo; userID vazio é visitante.
 func (s *Store) PublicChapters(ctx context.Context, workID, userID string) ([]Chapter, error) {
 	return list[Chapter](ctx, s, `SELECT c.id::text, c.work_id::text, c.group_id::text, g.name AS group_name, g.slug AS group_slug, trim_scale(c.number)::text AS number, c.title, c.ai, c.published_at, c.pages,
-		EXISTS (SELECT 1 FROM reads r WHERE r.chapter_id = c.id AND r.user_id = nullif($2, '')::uuid) AS read
+		EXISTS (SELECT 1 FROM reads r WHERE r.chapter_id = c.id AND r.user_id = nullif($2, '')::uuid AND r.done) AS read
 		FROM public_chapters c LEFT JOIN groups g ON g.id = c.group_id AND g.active WHERE c.work_id = $1 ORDER BY c.number DESC`, workID, userID)
 }
 

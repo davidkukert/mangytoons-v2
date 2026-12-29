@@ -92,32 +92,54 @@ type Resume struct {
 	Pages  int
 }
 
-func (s *Store) Resumes(ctx context.Context, userID string, limit int) ([]Resume, error) {
-	return s.resumes(ctx, userID, "", limit)
+// Resumes traz as obras lidas há menos tempo; com works, só as obras com esses ids.
+func (s *Store) Resumes(ctx context.Context, userID string, limit int, works ...string) ([]Resume, error) {
+	return list[Resume](ctx, s, `SELECT w.slug, w.title, w.cover, trim_scale(t.number)::text AS number, t.page, t.pages
+		FROM (SELECT DISTINCT ON (c.work_id) c.work_id, c.id, c.number, r.page, r.read_at FROM reads r JOIN chapters c ON c.id = r.chapter_id
+			WHERE r.user_id = $1 AND ($2::text[] IS NULL OR c.work_id::text = ANY($2)) ORDER BY c.work_id, r.read_at DESC, c.number DESC) p
+		JOIN works w ON w.id = p.work_id AND w.published
+		CROSS JOIN LATERAL (
+			SELECT n.number, n.pages, CASE WHEN n.id = p.id THEN least(p.page, n.pages) ELSE 1 END AS page FROM public_chapters n
+			WHERE n.work_id = w.id AND (n.number > p.number OR (n.id = p.id AND p.page < n.pages)) ORDER BY n.number LIMIT 1) t
+		ORDER BY p.read_at DESC LIMIT $3`, userID, works, limit)
 }
 
 // Resume devolve nil quando não há o que continuar.
 func (s *Store) Resume(ctx context.Context, userID, workID string) (*Resume, error) {
-	out, err := s.resumes(ctx, userID, workID, 1)
+	out, err := s.Resumes(ctx, userID, 1, workID)
 	if err != nil || len(out) == 0 {
 		return nil, err
 	}
 	return &out[0], nil
 }
 
-func (s *Store) resumes(ctx context.Context, userID, workID string, limit int) ([]Resume, error) {
-	return list[Resume](ctx, s, `SELECT w.slug, w.title, w.cover, trim_scale(t.number)::text AS number, t.page, t.pages
-		FROM progress p JOIN works w ON w.id = p.work_id AND w.published JOIN chapters c ON c.id = p.chapter_id
-		CROSS JOIN LATERAL (
-			SELECT n.number, n.pages, CASE WHEN n.id = c.id THEN least(p.page, n.pages) ELSE 1 END AS page FROM public_chapters n
-			WHERE n.work_id = w.id AND (n.number > c.number OR (n.id = c.id AND p.page < n.pages)) ORDER BY n.number LIMIT 1) t
-		WHERE p.user_id = $1 AND ($2 = '' OR p.work_id = nullif($2, '')::uuid) ORDER BY p.updated_at DESC LIMIT $3`, userID, workID, limit)
+// SaveProgress guarda a página atual no histórico; na última, marca o capítulo como lido.
+func (s *Store) SaveProgress(ctx context.Context, userID, chapterID string, page int) error {
+	return s.exec(ctx, `INSERT INTO reads (user_id, chapter_id, page, done)
+		SELECT $1, id, least(greatest($3::int, 1), pages), $3 >= pages FROM public_chapters WHERE id = $2
+		ON CONFLICT (user_id, chapter_id) DO UPDATE SET page = excluded.page, done = reads.done OR excluded.done, read_at = now()`, userID, chapterID, page)
 }
 
-// SaveProgress guarda a página atual; na última, marca o capítulo como lido.
-func (s *Store) SaveProgress(ctx context.Context, userID, chapterID string, page int) error {
-	return s.exec(ctx, `WITH c AS (SELECT id, work_id, pages, least(greatest($3::int, 1), pages) AS page FROM public_chapters WHERE id = $2),
-		r AS (INSERT INTO reads (user_id, chapter_id) SELECT $1, id FROM c WHERE page = pages ON CONFLICT DO NOTHING)
-		INSERT INTO progress (user_id, work_id, chapter_id, page) SELECT $1, work_id, id, page FROM c
-		ON CONFLICT (user_id, work_id) DO UPDATE SET chapter_id = excluded.chapter_id, page = excluded.page, updated_at = now()`, userID, chapterID, page)
+// Visit é um capítulo que a pessoa abriu.
+type Visit struct {
+	ChapterID string
+	Slug      string
+	Title     string
+	Cover     string
+	Number    string
+	Page      int
+	Pages     int
+	ReadAt    *time.Time
+}
+
+func (s *Store) History(ctx context.Context, userID string, limit, offset int) ([]Visit, error) {
+	return list[Visit](ctx, s, `SELECT c.id::text AS chapter_id, w.slug, w.title, w.cover, trim_scale(c.number)::text AS number, least(r.page, c.pages) AS page, c.pages, r.read_at
+		FROM reads r JOIN public_chapters c ON c.id = r.chapter_id JOIN works w ON w.id = c.work_id
+		WHERE r.user_id = $1 ORDER BY r.read_at DESC, c.number DESC LIMIT $2 OFFSET $3`, userID, limit, offset)
+}
+
+// ForgetHistory tira um capítulo do histórico, ou todos com chapterID vazio. O ponto de continuar e a marca de lido vão junto.
+func (s *Store) ForgetHistory(ctx context.Context, userID, chapterID string) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM reads WHERE user_id = $1 AND ($2 = '' OR chapter_id = nullif($2, '')::uuid)`, userID, chapterID)
+	return clean(err)
 }

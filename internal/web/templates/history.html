@@ -1,0 +1,10 @@
+{{define "main"}}<div class="wrap"><h1 data-jp="履歴">Histórico</h1>
+{{if .Data.Visits}}<ul class="updates">{{range $i, $v := .Data.Visits}}
+<li><a class="what" href="/obras/{{.Slug}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "64px" "lazy" (gt $i 7))}}<span><strong>{{.Title}}</strong><small>{{if lt .Page .Pages}}Parou na página {{.Page}} de {{.Pages}}{{else}}Lido{{end}}</small></span></a>
+<a class="go" href="/obras/{{.Slug}}/{{.Number}}{{if and (gt .Page 1) (lt .Page .Pages)}}?p={{.Page}}{{end}}"><b>Cap. {{.Number}}</b><time datetime="{{.ReadAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .ReadAt}}</time></a>
+<form method="post" action="/historico/{{.ChapterID}}/apagar"><input type="hidden" name="volta" value="{{$.Path}}"><button class="forget" aria-label="Tirar {{.Title}}, capítulo {{.Number}}, do histórico" title="Tirar do histórico">{{template "icon" "close"}}</button></form></li>{{end}}
+</ul>
+{{if or .Data.Prev .Data.Next}}<nav class="pager" aria-label="Páginas do histórico">{{with .Data.Prev}}<a class="button quiet" href="/historico?p={{.}}">Anterior</a>{{end}}<span>Página {{.Data.Page}}</span>{{with .Data.Next}}<a class="button quiet" href="/historico?p={{.}}">Próxima</a>{{end}}</nav>{{end}}
+<form class="forget-all" method="post" action="/historico/apagar" data-confirm="Apagar todo o histórico? As marcas de lido e os pontos de continuar somem junto."><input type="hidden" name="volta" value="/historico"><button class="link danger">Apagar todo o histórico</button></form>
+{{else}}<div class="empty"><p>Os capítulos que você abrir aparecem aqui, do mais recente ao mais antigo.</p><p><a class="button" href="/catalogo">Ver catálogo</a></p></div>{{end}}
+</div>{{end}}

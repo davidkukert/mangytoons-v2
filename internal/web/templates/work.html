@@ -3,7 +3,7 @@
   {{template "cover" (dict "cover" $w.Cover "title" $w.Title "sizes" "(max-width: 860px) 100vw, 340px")}}
   <div class="actions">
       {{if .Data.Resume}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Resume.Number}}{{if gt .Data.Resume.Page 1}}?p={{.Data.Resume.Page}}{{end}}">Continuar no capítulo {{.Data.Resume.Number}}</a>
-      {{else if .Data.First}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.First}}">Começar a ler</a>{{end}}
+      {{else if .Data.First}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.First}}">{{if .Data.Started}}Ler de novo{{else}}Começar a ler{{end}}</a>{{end}}
       {{if .User}}
       <form method="post" action="/biblioteca/{{$w.ID}}"><input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="salvar" value="{{if .Data.Saved}}0{{else}}1{{end}}"><button class="button quiet">{{if .Data.Saved}}Tirar da biblioteca{{else}}Salvar na biblioteca{{end}}</button></form>
       <details class="menu lists-menu"><summary class="button quiet">Listas</summary><div>
