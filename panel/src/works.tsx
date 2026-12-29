@@ -118,7 +118,7 @@ function Chapters({ data, me }: { data: Loaded; me: Me }) {
     go(`capitulos/${c.id}`);
   });
   const mine = (c: Chapter) => me.edit || groups.some((g) => g.id === c.groupId);
-  return <section><h2>Capítulos</h2>
+  return <section><div className="row"><h2>Capítulos</h2><Link to={`obras/${work.id}/enviar`} className="button quiet small">Enviar vários por arquivo</Link></div>
     <form className="inline" onSubmit={submit(create)}>
       <Field label="Número"><input required inputMode="decimal" pattern="\d{1,5}([.,]\d{1,2})?" value={number} onChange={(e) => setNumber(e.target.value)} /></Field>
       {groups.length > 0 && <Field label="Grupo"><select value={groupId} onChange={(e) => setGroup(e.target.value)}>

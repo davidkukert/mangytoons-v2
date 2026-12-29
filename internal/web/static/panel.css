@@ -47,3 +47,12 @@ blockquote { margin: .6rem 0 .9rem; padding: .85rem 1.1rem; border-radius: 4px; 
   .wide-form > aside { position: static; margin-bottom: 2.5rem; }
   .coverbox { grid-template-columns: 7rem 1fr; gap: 1rem; align-items: center; }
 }
+.bulk { margin: 1.25rem 0; padding: 0; list-style: none; }
+.bulk li { display: grid; grid-template-columns: auto 5.5rem minmax(0, 1fr); align-items: start; gap: 1rem; padding: .9rem 0; border-top: 1px solid var(--line); }
+.bulk input[type=checkbox] { margin-top: .8rem; }
+.bulk strong { display: block; overflow-wrap: anywhere; }
+.bulk small { display: block; margin-top: .2rem; }
+.bulk .done { opacity: .6; }
+.warn { color: var(--danger); }
+.note progress { width: 100%; margin: .6rem 0; }
+.bulk + .cols, .cols + .note, .note + .actions, .cols + .actions { margin-top: 1.25rem; }

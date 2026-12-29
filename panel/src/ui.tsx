@@ -1,6 +1,10 @@
 import { type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 
+// leaving guarda a pergunta feita antes de trocar de tela no meio de um envio longo.
+export const leaving = { ask: "" };
+
 export function go(to: string) {
+  if (leaving.ask && !confirm(leaving.ask)) return;
   history.pushState(null, "", `/painel/${to}`);
   dispatchEvent(new PopStateEvent("popstate"));
   scrollTo(0, 0);

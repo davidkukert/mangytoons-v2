@@ -11,6 +11,11 @@ export type Page = { id: string; url: string; width: number; height: number };
 export type Person = { id: string; name: string; email: string };
 export type Reported = { kind: "comment" | "list"; id: string; userId: string; nick: string; muted: boolean; text: string; where: string; url: string; reports: number };
 
+// status 0 é falta de conexão.
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 export async function api<T = null>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -20,10 +25,10 @@ export async function api<T = null>(method: string, path: string, body?: unknown
       headers: body === undefined || body instanceof Blob ? {} : { "Content-Type": "application/json" },
     });
   } catch {
-    throw new Error("Sem conexão com o servidor. Tente de novo.");
+    throw new ApiError("Sem conexão com o servidor. Tente de novo.", 0);
   }
   const data = await res.json().catch(() => ({ error: `O servidor respondeu com erro ${res.status}.` }));
-  if (!res.ok) throw new Error(data.error);
+  if (!res.ok) throw new ApiError(data.error, res.status);
   return data;
 }
 

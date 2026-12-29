@@ -186,7 +186,11 @@ func (s *Server) headers(next http.Handler) http.Handler {
 	csp := "default-src 'self'; img-src " + images + "; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " + s.issuer
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", csp)
+		if r.URL.Path == "/static/unpack.js" { // o único que roda WebAssembly; um worker segue a política da própria resposta
+			h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'")
+		} else {
+			h.Set("Content-Security-Policy", csp)
+		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		if s.cfg.Secure() {

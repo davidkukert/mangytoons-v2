@@ -10,6 +10,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 - **Listas** de obras, privadas ou públicas.
 - **Grupos** de tradução, com página própria. A equipe publica capítulos nas obras liberadas para ela.
 - **Importação** dos dados e da capa de uma obra do MangaDex, com sinopse e gêneros em português. Não traz capítulos.
+- **Envio em massa** de capítulos por `.zip`, `.cbz`, `.rar`, `.cbr`, `.7z`, `.cb7` ou `.tar`.
 - **Painel** em `/painel/`: obras, capítulos com data marcada, envio e ordem das páginas, grupos e denúncias.
 
 Por enquanto não tem moedas, assinaturas, anúncios nem aplicativo Android.
@@ -68,6 +69,8 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
 **Formato das imagens.** Tudo o que entra em JPEG ou PNG vira WebP, na menor versão sem diferença visível para o original; a em preto e branco costuma ficar idêntica. Um WebP só é refeito se encolher pelo menos um quarto. O arquivo original não é guardado. A conversão é feita uma por vez e, com páginas comuns, usa cerca de 500 MB de memória por alguns segundos; no limite de 35 megapixels, perto de 1 GB. Deixe essa folga se limitar a memória do app no Tifaploy.
 
+**Envio em massa.** O navegador abre o arquivo e manda uma página por vez, então o limite de tamanho do Cloudflare não pesa e nada é descompactado na VPS. Em troca, a aba precisa ficar aberta até o fim. Se o envio parar, escolha o mesmo arquivo de novo, no mesmo navegador: o que já entrou é pulado e o capítulo incompleto é refeito. `.rar`, `.7z` e `.tar` vão até 1 GB; `.zip` e `.cbz` não têm limite próprio.
+
 **Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
 
 **Tradução das sinopses (opcional).** Muitas obras do MangaDex já têm sinopse em português. Para traduzir as outras, crie no [portal do Azure](https://portal.azure.com) um recurso **Translator** no plano **F0**, que é grátis até 2 milhões de caracteres por mês e, passando disso, para de traduzir até o mês seguinte em vez de cobrar. Em **Keys and Endpoint**, copie a chave e a região para o app:
@@ -89,10 +92,11 @@ Precisa de Go 1.27, Bun, Docker e um Tifaages local, como explica o README dele.
 export GOFLAGS=-tags=nodynamic                # sempre a mesma libwebp, a que vai em produção
 docker compose up -d
 cp .env.example .env                          # preencha o OIDC_
-(cd panel && bun install && bun run build)    # gera internal/web/static/panel.js
+(cd panel && bun install && bun run build)    # gera panel.js, unpack.js e libarchive.wasm em internal/web/static
 . ./.env && go run ./cmd/mangytoons demo      # obras de exemplo
 go run ./cmd/mangytoons
 MANGYTOONS_TEST_DATABASE_URL=$DATABASE_URL go test ./...
+(cd panel && bun test)
 ```
 
 Sem a variável, os testes que usam banco são pulados.

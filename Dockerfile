@@ -3,7 +3,7 @@ WORKDIR /src/panel
 COPY panel/package.json panel/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY panel/ ./
-RUN mkdir -p ../internal/web/static && bun run check && bun run build
+RUN mkdir -p ../internal/web/static && bun run check && bun test && bun run build
 
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 WORKDIR /src
@@ -11,7 +11,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
-COPY --from=panel /src/internal/web/static/panel.js internal/web/static/panel.js
+COPY --from=panel /src/internal/web/static/ internal/web/static/
 # Sem nodynamic, o conversor de WebP procura uma libwebp do sistema, e o binário não abre nesta imagem final.
 ENV GOFLAGS=-tags=nodynamic
 ARG TARGETOS TARGETARCH

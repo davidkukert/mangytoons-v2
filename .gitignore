@@ -1,4 +1,6 @@
 /internal/web/static/panel.js
+/internal/web/static/unpack.js
+/internal/web/static/libarchive.wasm
 node_modules/
 .env
 /media/

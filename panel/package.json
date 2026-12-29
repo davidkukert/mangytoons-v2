@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build src/main.tsx --outfile ../internal/web/static/panel.js --minify --target browser --define process.env.NODE_ENV='\"production\"'",
-    "dev": "bun run build --watch",
+    "build": "bun build src/main.tsx src/unpack.ts --outdir ../internal/web/static --entry-naming '[name].js' --minify --target browser --external module --define process.env.NODE_ENV='\"production\"' && mv ../internal/web/static/main.js ../internal/web/static/panel.js && cp node_modules/libarchive.js/src/webworker/wasm-gen/libarchive.wasm ../internal/web/static/",
+    "dev": "bun build src/main.tsx --outfile ../internal/web/static/panel.js --target browser --watch",
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@zip.js/zip.js": "2.31.0",
+    "libarchive.js": "2.0.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
