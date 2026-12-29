@@ -49,11 +49,13 @@ export function WorkPage({ id, me }: { id: string; me: Me }) {
 function Cover({ work, reload }: { work: Work; reload: () => void }) {
   const { busy, run, note } = useAction();
   const send = (file?: File) => file && run(async () => { await api("PUT", `/obras/${work.id}/capa`, file); await reload(); });
+  const fetchCover = () => run(async () => { await api("POST", `/obras/${work.id}/capa/mangadex`); await reload(); }, "Capa atualizada.");
   return <aside><div className="coverbox">
     {work.coverUrl ? <img src={work.coverUrl} alt="Capa atual" width="320" /> : <span className="nocover big" />}
     <div><label className={`button quiet${busy ? " busy" : ""}`}>{busy ? "Enviando…" : work.coverUrl ? "Trocar capa" : "Enviar capa"}
       <input className="sr" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      <p className="soft">JPEG, PNG ou WebP, em pé. O ideal é 1080 × 1539.</p>{note}</div>
+      <p className="soft">JPEG, PNG ou WebP, em pé. O ideal é 1080 × 1539.</p>
+      {work.mangadex && <p><button type="button" className="button quiet small" disabled={busy} onClick={fetchCover}>Buscar capa no MangaDex</button></p>}{note}</div>
   </div></aside>;
 }
 

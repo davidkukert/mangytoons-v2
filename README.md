@@ -50,7 +50,7 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
    | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | o que o passo 1 mostrou |
    | `S3_ENDPOINT` | `https://ID_DA_CONTA.r2.cloudflarestorage.com` |
    | `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | do passo 2 |
-   | `MEDIA_URL` | `https://img.mangytoons.com` |
+   | `MEDIA_URL` | `https://` e o domínio que você ligou ao bucket no passo 2; se for outro, as imagens são gravadas, mas não aparecem |
 
 5. **Acesso ao painel.** Crie a sua conta pelo **Entrar** do site e torne-a administradora do tenant, com o `T` do passo 1:
 

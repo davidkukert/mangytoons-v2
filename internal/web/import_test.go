@@ -130,6 +130,16 @@ func TestImport(t *testing.T) {
 	if slug := s.text(`SELECT slug FROM works WHERE id = $1`, out["id"]); slug != "obra-00000000" {
 		t.Error(slug)
 	}
+	s.api("editor", "POST", "/obras/"+out["id"].(string)+"/capa/mangadex", nil, 404)
+	s.api("editor", "POST", "/obras/"+s.work("À mão", nil)+"/capa/mangadex", nil, 400)
+	s.api("leitor", "POST", "/obras/"+id+"/capa/mangadex", nil, 403)
+	if out := s.api("editor", "POST", "/obras/"+id+"/capa/mangadex", nil, 200); out["coverUrl"] == "" || out["coverUrl"] == work["coverUrl"] {
+		t.Error("a capa não foi trocada:", out)
+	}
+	s.srv.source.Images = "http://127.0.0.1:1"
+	if out := s.api("editor", "POST", "/obras/"+id+"/capa/mangadex", nil, 502); !strings.Contains(fmt.Sprint(out["error"]), "não entregou") {
+		t.Error(out)
+	}
 	s.api("editor", "POST", "/traduzir", map[string]string{"text": strings.Repeat("a", 10_001)}, 400)
 	if !bytes.Contains(s.do("editor", "GET", "/api/painel/eu", nil, "").Body.Bytes(), []byte(`"translate":true`)) {
 		t.Error("o painel não sabe da tradução")

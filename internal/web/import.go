@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"log/slog"
@@ -60,7 +61,10 @@ func (s *Server) apiSearchSource(v *staff) (any, error) {
 		hits[i] = hit{ID: w.ID, Title: w.Title, Label: w.Label(labels[w.Kind]), Portuguese: w.Portuguese, WorkID: have[w.ID]}
 		wg.Go(func() {
 			// Sem a miniatura, a busca continua útil.
-			if body, err := s.source.Cover(ctx, w, true); err == nil && http.DetectContentType(body) == "image/jpeg" {
+			body, err := s.source.Cover(ctx, w, true)
+			if err != nil {
+				slog.Warn("falha na miniatura do MangaDex", "obra", w.ID, "erro", err)
+			} else if http.DetectContentType(body) == "image/jpeg" {
 				hits[i].Thumb = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(body)
 			}
 		})
@@ -112,20 +116,48 @@ func (s *Server) apiImport(v *staff) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	body, err := s.source.Cover(ctx, *found, false)
-	if err == nil && body != nil {
-		var key string
-		if key, err = media.SaveCover(ctx, s.media, body); err == nil {
-			err = s.store.SetCover(ctx, work, key)
-		}
-	}
-	if err != nil {
-		slog.Warn("falha na capa importada", "obra", work, "erro", err)
-	}
-	if err != nil || body == nil {
-		warnings = append(warnings, "A capa não veio: envie uma na página da obra.")
+	if _, err := s.importCover(ctx, work, *found); err != nil {
+		warnings = append(warnings, err.Error())
 	}
 	return map[string]any{"id": work, "warnings": warnings}, nil
+}
+
+// importCover copia a capa do MangaDex. O erro diz a quem está no painel em que passo parou.
+func (s *Server) importCover(ctx context.Context, work string, from source.Work) (string, error) {
+	body, err := s.source.Cover(ctx, from, false)
+	if err == nil && body == nil {
+		return "", problem{http.StatusNotFound, "Esta obra não tem capa no MangaDex. Envie uma na página da obra."}
+	}
+	if err != nil {
+		slog.Warn("falha na capa importada", "obra", work, "passo", "baixar", "erro", err)
+		return "", problem{http.StatusBadGateway, "O MangaDex não entregou a capa. Tente de novo na página da obra ou envie uma."}
+	}
+	key, err := media.SaveCover(ctx, s.media, body)
+	if err == nil {
+		err = s.store.SetCover(ctx, work, key)
+	}
+	if err != nil {
+		slog.Warn("falha na capa importada", "obra", work, "passo", "guardar", "bytes", len(body), "erro", err)
+		return "", problem{http.StatusInternalServerError, "A capa veio do MangaDex, mas não foi possível guardá-la aqui."}
+	}
+	return s.coverURL(key, 320), nil
+}
+
+func (s *Server) apiImportCover(v *staff) (any, error) {
+	ctx := v.r.Context()
+	w, err := s.store.WorkByID(ctx, v.r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	if w.MangaDex == "" {
+		return nil, bad("Esta obra não veio do MangaDex.")
+	}
+	found, err := s.source.Find(ctx, w.MangaDex)
+	if err != nil {
+		return nil, sourceProblem(err)
+	}
+	address, err := s.importCover(ctx, w.ID, *found)
+	return map[string]string{"coverUrl": address}, err
 }
 
 func (s *Server) apiTranslate(v *staff) (any, error) {

@@ -28,8 +28,8 @@ function Row({ hit }: { hit: Hit }) {
   return <li><div>
     {hit.thumb ? <img src={hit.thumb} alt="" width="48" height="68" /> : <span className="nocover" />}
     <span><strong>{hit.title}</strong><small className="soft">{hit.label}{hit.portuguese && " · sinopse em português"}</small>
-      {done && <small role="status">Importada como rascunho. {done.warnings.join(" ")}</small>}</span>
+      {done && <small role="status">Importada como rascunho.</small>}</span>
     {work ? <Link to={`obras/${work}`} className="button quiet small">Abrir</Link>
       : <button className="button small" disabled={busy} onClick={add}>{busy ? "Importando…" : "Importar"}</button>}
-  </div>{note}</li>;
+  </div>{done && done.warnings.length > 0 && <p className="note" role="alert">{done.warnings.join(" ")}</p>}{note}</li>;
 }
