@@ -207,7 +207,8 @@ func (m manga) work() (Work, bool) {
 		}
 	}
 
-	// Títulos em português primeiro, depois inglês e o original.
+	// O título principal é o inglês, o mais conhecido aqui: os em português de lá são variações sem ordem
+	// ("Jogador solo" para Solo Leveling). Eles vêm logo depois, para a busca.
 	all := append([]texts{a.Title}, a.AltTitles...)
 	var names []string
 	for _, lang := range []string{"pt-br", "en", a.OriginalLanguage + "-ro", a.OriginalLanguage} {
@@ -225,7 +226,16 @@ func (m manga) work() (Work, bool) {
 	if len(names) == 0 {
 		return w, false
 	}
-	w.Title, w.AltTitles = names[0], names[1:min(len(names), 13)]
+	main := 0
+	for _, t := range all {
+		if i := slices.Index(names, line(t["en"], 250)); i >= 0 {
+			main = i
+			break
+		}
+	}
+	w.Title = names[main]
+	w.AltTitles = slices.Delete(names, main, main+1)
+	w.AltTitles = w.AltTitles[:min(len(w.AltTitles), 12)]
 
 	w.Synopsis = plain(a.Description["pt-br"])
 	if w.Portuguese = w.Synopsis != ""; !w.Portuguese {
@@ -290,7 +300,7 @@ var genres = map[string]string{
 
 	"Aliens": "Alienígenas", "Animals": "Animais", "Cooking": "Culinária", "Crossdressing": "Crossdressing", "Delinquents": "Delinquentes",
 	"Demons": "Demônios", "Genderswap": "Troca de gênero", "Ghosts": "Fantasmas", "Gyaru": "Gyaru", "Harem": "Harém", "Incest": "Incesto",
-	"Mafia": "Máfia", "Magic": "Magia", "Martial Arts": "Artes marciais", "Military": "Militar", "Monster Girls": "Garotas monstro",
+	"Mafia": "Máfia", "Magic": "Magia", "Mahjong": "Mahjong", "Martial Arts": "Artes marciais", "Military": "Militar", "Monster Girls": "Garotas monstro",
 	"Monsters": "Monstros", "Music": "Música", "Ninja": "Ninja", "Office Workers": "Trabalho", "Police": "Polícia",
 	"Post-Apocalyptic": "Pós-apocalíptico", "Reincarnation": "Reencarnação", "Reverse Harem": "Harém reverso", "Samurai": "Samurai",
 	"School Life": "Escola", "Supernatural": "Sobrenatural", "Survival": "Sobrevivência", "Time Travel": "Viagem no tempo",

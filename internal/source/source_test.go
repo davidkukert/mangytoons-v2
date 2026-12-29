@@ -22,7 +22,7 @@ func TestWork(t *testing.T) {
 		"tags": [{"attributes": {"name": {"en": "Action"}}}, {"attributes": {"name": {"en": "Full Color"}}}, {"attributes": {"name": {"en": "Novidade"}}}]},
 		"relationships": [{"type": "author", "attributes": {"name": "Ana"}}, {"type": "artist", "attributes": {"name": "Bia"}}, {"type": "artist", "attributes": {"name": "Caio"}},
 		{"type": "manga"}, {"type": "cover_art", "attributes": {"fileName": "c.png"}}]}`)
-	if !ok || w.Title != "Mar Inventado" || !slices.Equal(w.AltTitles, []string{"Made-up Sea", "Bada, Bada", "바다"}) {
+	if !ok || w.Title != "Made-up Sea" || !slices.Equal(w.AltTitles, []string{"Mar Inventado", "Bada, Bada", "바다"}) {
 		t.Errorf("títulos: %q %q", w.Title, w.AltTitles)
 	}
 	if w.Synopsis != "Um mar & um barco.\n\nFim." || !w.Portuguese {
