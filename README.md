@@ -74,12 +74,9 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
 **Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
 
-**Tradução das sinopses (opcional).** Muitas obras do MangaDex já têm sinopse em português. Para traduzir as outras, crie no [portal do Azure](https://portal.azure.com) um recurso **Translator** no plano **F0**, que é grátis até 2 milhões de caracteres por mês e, passando disso, para de traduzir até o mês seguinte em vez de cobrar. Em **Keys and Endpoint**, copie a chave e a região para o app:
+**Tradução das sinopses (opcional).** Muitas obras do MangaDex já têm sinopse em português. As outras são traduzidas pelo [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) do Cloudflare, na mesma conta do R2. A cota grátis, de 10 mil neurônios por dia, dá para centenas de sinopses. Passando dela, o plano grátis do Workers recusa até o dia seguinte; o plano pago cobra US$ 0,011 a cada mil neurônios.
 
-| Variável | Valor |
-| --- | --- |
-| `AZURE_TRANSLATOR_KEY` | a chave 1 |
-| `AZURE_TRANSLATOR_REGION` | a região, como `brazilsouth`; deixe vazia se for `global` |
+No painel do Cloudflare, abra **Workers AI**, **Use REST API**, **Create a Workers AI API Token**, e ponha o token no app como `CLOUDFLARE_AI_TOKEN`. Se as imagens não estiverem no R2, defina também `CLOUDFLARE_ACCOUNT_ID`.
 
 **Backup.** O do Tifaploy copia o banco. As imagens ficam só no R2.
 
@@ -109,5 +106,5 @@ Sem a variável, os testes que usam banco são pulados.
 | `internal/auth` | Login pelo Tifaages |
 | `internal/media` | Conversão para WebP e imagens no R2 ou em pasta |
 | `internal/source` | Leitura do MangaDex |
-| `internal/translate` | Tradução pelo Azure |
+| `internal/translate` | Tradução pelo Workers AI |
 | `panel` | Painel, em React e TypeScript |

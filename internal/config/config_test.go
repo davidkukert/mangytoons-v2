@@ -21,4 +21,12 @@ func TestLoad(t *testing.T) {
 	if _, err := Load(); err == nil {
 		t.Error("aceitou ficar sem armazenamento")
 	}
+	set("S3_ENDPOINT", "https://conta1.r2.cloudflarestorage.com", "S3_BUCKET", "b", "S3_ACCESS_KEY", "a", "S3_SECRET_KEY", "s", "MEDIA_URL", "https://img.test", "CLOUDFLARE_AI_TOKEN", "t")
+	if c, err := Load(); err != nil || c.CloudflareAccount != "conta1" {
+		t.Error("conta do Cloudflare:", c.CloudflareAccount, err)
+	}
+	set("S3_ENDPOINT", "https://s3.test")
+	if _, err := Load(); err == nil {
+		t.Error("aceitou o token sem a conta")
+	}
 }

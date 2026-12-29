@@ -55,7 +55,7 @@ type Server struct {
 
 func New(c *config.Config, st *store.Store, a *auth.Auth, m media.Storage) (*Server, error) {
 	s := &Server{cfg: c, store: st, auth: a, media: m, pages: map[string]*template.Template{}, assets: map[string]string{},
-		source: source.New(), translate: translate.New(c.TranslatorKey, c.TranslatorRegion)}
+		source: source.New(), translate: translate.New(c.CloudflareAccount, c.CloudflareAIToken)}
 	u, err := url.Parse(c.Issuer)
 	if err != nil {
 		return nil, err

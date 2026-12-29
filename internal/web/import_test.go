@@ -66,22 +66,29 @@ func TestImport(t *testing.T) {
 
 	// Tradução fora do ar: a obra entra em inglês, com aviso.
 	quota := true
-	azure := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var in []struct{ Text string }
-		json.NewDecoder(r.Body).Decode(&in)
-		if r.Header.Get("Ocp-Apim-Subscription-Key") != "chave" || r.Header.Get("Ocp-Apim-Subscription-Region") != "brazilsouth" || r.FormValue("to") != "pt" || len(in) != 1 {
-			t.Error("pedido de tradução errado:", r.URL, r.Header, in)
+	ai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Messages []struct{ Role, Content string }
 		}
-		if quota {
-			w.WriteHeader(403)
-			w.Write([]byte(`{"error": {"code": 403001, "message": "x"}}`))
+		json.NewDecoder(r.Body).Decode(&in)
+		if r.Header.Get("Authorization") != "Bearer chave" || !strings.HasPrefix(r.URL.Path, "/accounts/conta/ai/run/@cf/") || len(in.Messages) != 2 || in.Messages[1].Role != "user" {
+			t.Error("pedido de tradução errado:", r.URL, r.Header, in)
 			return
 		}
-		json.NewEncoder(w).Encode([]any{map[string]any{"translations": []any{map[string]string{"text": "PT " + in[0].Text, "to": "pt"}}}})
+		if quota {
+			w.WriteHeader(429)
+			w.Write([]byte(`{"success": false, "errors": [{"code": 3036, "message": "x"}], "result": null}`))
+			return
+		}
+		finish := "stop"
+		if in.Messages[1].Content == "longo" {
+			finish = "length"
+		}
+		json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{"choices": []any{map[string]any{"finish_reason": finish, "message": map[string]string{"content": "PT " + in.Messages[1].Content + "\n"}}}}})
 	}))
-	defer azure.Close()
-	s.srv.translate = translate.New("chave", "brazilsouth")
-	s.srv.translate.URL = azure.URL
+	defer ai.Close()
+	s.srv.translate = translate.New("conta", "chave")
+	s.srv.translate.URL = ai.URL
 	out := s.api("editor", "POST", one, nil, 200)
 	if w := fmt.Sprint(out["warnings"]); !strings.Contains(w, "cota") || strings.Contains(w, "capa") {
 		t.Error(w)
@@ -140,6 +147,7 @@ func TestImport(t *testing.T) {
 	if out := s.api("editor", "POST", "/obras/"+id+"/capa/mangadex", nil, 502); !strings.Contains(fmt.Sprint(out["error"]), "não entregou") {
 		t.Error(out)
 	}
+	s.api("editor", "POST", "/traduzir", map[string]string{"text": "longo"}, 502) // veio cortado
 	s.api("editor", "POST", "/traduzir", map[string]string{"text": strings.Repeat("a", 10_001)}, 400)
 	if !bytes.Contains(s.do("editor", "GET", "/api/painel/eu", nil, "").Body.Bytes(), []byte(`"translate":true`)) {
 		t.Error("o painel não sabe da tradução")

@@ -180,7 +180,7 @@ func (s *Server) toPortuguese(v *staff, text string) (string, error) {
 	}
 	out, err := s.translate.Translate(v.r.Context(), text)
 	if errors.Is(err, translate.ErrQuota) {
-		return "", problem{http.StatusServiceUnavailable, "A cota de tradução deste mês acabou."}
+		return "", problem{http.StatusServiceUnavailable, "A cota de tradução de hoje acabou. Ela volta às 21h, no horário de Brasília."}
 	}
 	if err != nil {
 		slog.Warn("falha na tradução", "erro", err)
