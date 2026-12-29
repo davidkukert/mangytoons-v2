@@ -1,4 +1,5 @@
 import { type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import type { Group } from "./api";
 
 // leaving guarda a pergunta feita antes de trocar de tela no meio de um envio longo.
 export const leaving = { ask: "" };
@@ -58,8 +59,15 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   return <label className="field"><span>{label}</span>{children}{hint && <small className="soft">{hint}</small>}</label>;
 }
 
-export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return <label className="check"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
+// GroupField marca o grupo que traduziu.
+export function GroupField({ label = "Traduzido por", groups, edit, value, disabled, onChange }: { label?: string; groups: Group[]; edit: boolean; value: string; disabled?: boolean; onChange: (id: string) => void }) {
+  if (!groups.length) return <div className="field"><span>{label}</span><small className="soft">Para marcar quem traduziu, <Link to="grupos/novo">cadastre um grupo</Link>.</small></div>;
+  return <Field label={label}><select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+    {edit && <option value="">Nenhum grupo</option>}{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>;
+}
+
+export function Check({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return <label className="check"><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
 }
 
 export const splitLines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);

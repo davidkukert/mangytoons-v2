@@ -9,6 +9,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 - **Comentários** por capítulo, com respostas, aviso de spoiler e denúncia.
 - **Listas** de obras, privadas ou públicas.
 - **Grupos** de tradução, com página própria. A equipe publica capítulos nas obras liberadas para ela.
+- **Marcadores** em cada capítulo: o grupo que traduziu e se a tradução usou IA.
 - **Importação** dos dados e da capa de uma obra do MangaDex, com sinopse e gêneros em português. Não traz capítulos.
 - **Envio em massa** de capítulos por `.zip`, `.cbz`, `.rar`, `.cbr`, `.7z`, `.cb7` ou `.tar`.
 - **Painel** em `/painel/`: obras, capítulos com data marcada, envio e ordem das páginas, grupos e denúncias.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Chapter, type Group, type Me, type Page, type Work } from "./api";
 import { accept, chapters as readChapters, type Found } from "./archive";
-import { Field, leaving, Link, Loading, useData } from "./ui";
+import { Check, Field, GroupField, leaving, Link, Loading, useData } from "./ui";
 
 type Loaded = { work: Work; chapters: Chapter[]; groups: Group[] };
 // on fica vazio até a pessoa mexer; antes disso vale a sugestão de plan.
@@ -46,6 +46,7 @@ function Bulk({ data, me, reload }: { data: Loaded; me: Me; reload: () => Promis
   const { work, chapters, groups } = data;
   const [rows, setRows] = useState<Row[]>([]);
   const [groupId, setGroup] = useState(me.edit ? "" : groups[0]!.id);
+  const [ai, setAI] = useState(false);
   const [publish, setPublish] = useState(false);
   const [reading, setReading] = useState("");
   const [failed, setFailed] = useState<string[]>([]);
@@ -115,7 +116,7 @@ function Bulk({ data, me, reload }: { data: Loaded; me: Me; reload: () => Promis
   const sendOne = async (r: Row, old: Chapter | undefined, step: (n: number) => void) => {
     const stopped = () => stop.current;
     const number = plain(r.number);
-    const body = old ? { number, title: old.title, groupId: old.groupId } : { number, title: "", groupId: groupId || null };
+    const body = old ? { number, title: old.title, groupId: old.groupId, ai: old.ai } : { number, title: "", groupId: groupId || null, ai };
     const pagesOf = async (chapter: string) => (await retry(() => api<{ pages: Page[] }>("GET", `/capitulos/${chapter}`), stopped)).pages.map((p) => p.id);
     const chapter = old?.id ?? (await retry(() => api<{ id: string }>("POST", `/obras/${work.id}/capitulos`, { ...body, publishedAt: null }), stopped)).id;
     const redo = !!localStorage.getItem(mark(chapter));
@@ -208,11 +209,11 @@ function Bulk({ data, me, reload }: { data: Loaded; me: Me; reload: () => Promis
           {r.notes.map((n) => <small key={n} className="warn">{n}</small>)}</div>
       </li>)}</ul>
       <div className="cols">
-        {groups.length > 0 && <Field label="Grupo dos capítulos novos"><select value={groupId} disabled={busy} onChange={(e) => setGroup(e.target.value)}>
-          {me.edit && <option value="">Nenhum</option>}{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
+        <GroupField label="Capítulos novos traduzidos por" groups={groups} edit={me.edit} value={groupId} disabled={busy} onChange={setGroup} />
         <Field label="Depois de enviar" hint={publish && !work.published ? "A obra ainda é um rascunho, então ninguém vê os capítulos." : undefined}><select value={publish ? "1" : ""} disabled={busy} onChange={(e) => setPublish(!!e.target.value)}>
           <option value="">Deixar em rascunho</option><option value="1">Publicar cada um quando terminar</option></select></Field>
       </div>
+      <Check label="Capítulos novos traduzidos com IA" checked={ai} disabled={busy} onChange={setAI} />
       {progress && <div className="note" role="status"><p><strong>{progress.text}</strong>{spent >= 1 && ` · faltam cerca de ${spent < 90 ? `${Math.round(spent)} min` : `${Math.round(spent / 6) / 10} h`}`}</p>
         <progress max={progress.total} value={progress.done} /><p className="soft">Deixe esta aba aberta até o fim. Você pode usar outras abas.</p></div>}
       {ending && <p className="note" role="status">{ending}</p>}

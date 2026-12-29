@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Chapter, type Group, type Me, type Page, type Work } from "./api";
-import { Field, go, Link, Loading, submit, useAction, useData } from "./ui";
+import { Check, Field, go, GroupField, Link, Loading, submit, useAction, useData } from "./ui";
 import { when } from "./works";
 
 type Loaded = { chapter: Chapter; groups: Group[]; work: Work; pages: Page[] };
@@ -37,10 +37,10 @@ function Settings({ data, me, reload }: { data: Loaded; me: Me; reload: () => vo
       <div className="cols">
         <Field label="Número"><input required inputMode="decimal" value={c.number} onChange={(e) => setC({ ...c, number: e.target.value })} /></Field>
         <Field label="Título (opcional)"><input maxLength={200} value={c.title} onChange={(e) => setC({ ...c, title: e.target.value })} /></Field>
-        {groups.length > 0 && <Field label="Grupo"><select value={c.groupId ?? ""} onChange={(e) => setC({ ...c, groupId: e.target.value || null })}>
-          {me.edit && <option value="">Nenhum</option>}{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
+        <GroupField groups={groups} edit={me.edit} value={c.groupId ?? ""} onChange={(id) => setC({ ...c, groupId: id || null })} />
         <Field label="Data de publicação" hint="No futuro, o capítulo entra sozinho. Vazia, é rascunho."><input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-      </div>{note}
+      </div>
+      <Check label="Traduzido com IA" checked={c.ai} onChange={(ai) => setC({ ...c, ai })} />{note}
       <div className="actions">
         {!chapter.publishedAt && <button type="button" className="button" disabled={busy || pages.length === 0} onClick={() => save(new Date().toISOString(), "Capítulo no ar.")}>Publicar agora</button>}
         <button className={chapter.publishedAt ? "button" : "button quiet"} disabled={busy}>Salvar</button>

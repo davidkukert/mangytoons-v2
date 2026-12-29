@@ -187,6 +187,7 @@ type Chapter struct {
 	GroupSlug   *string    `json:"-"`
 	Number      string     `json:"number"`
 	Title       string     `json:"title"`
+	AI          bool       `json:"ai" db:"ai"` // traduzido com ajuda de IA
 	PublishedAt *time.Time `json:"publishedAt"`
 	Pages       int        `json:"pages"`
 	Read        bool       `json:"-"`
@@ -194,12 +195,12 @@ type Chapter struct {
 
 // PublicChapters lista do mais novo ao mais antigo; userID vazio é visitante.
 func (s *Store) PublicChapters(ctx context.Context, workID, userID string) ([]Chapter, error) {
-	return list[Chapter](ctx, s, `SELECT c.id::text, c.work_id::text, c.group_id::text, g.name AS group_name, g.slug AS group_slug, trim_scale(c.number)::text AS number, c.title, c.published_at, c.pages,
+	return list[Chapter](ctx, s, `SELECT c.id::text, c.work_id::text, c.group_id::text, g.name AS group_name, g.slug AS group_slug, trim_scale(c.number)::text AS number, c.title, c.ai, c.published_at, c.pages,
 		EXISTS (SELECT 1 FROM reads r WHERE r.chapter_id = c.id AND r.user_id = nullif($2, '')::uuid) AS read
 		FROM public_chapters c LEFT JOIN groups g ON g.id = c.group_id AND g.active WHERE c.work_id = $1 ORDER BY c.number DESC`, workID, userID)
 }
 
-const chapterFrom = `SELECT c.id::text, c.work_id::text, c.group_id::text, g.name AS group_name, g.slug AS group_slug, trim_scale(c.number)::text AS number, c.title, c.published_at,
+const chapterFrom = `SELECT c.id::text, c.work_id::text, c.group_id::text, g.name AS group_name, g.slug AS group_slug, trim_scale(c.number)::text AS number, c.title, c.ai, c.published_at,
 	(SELECT count(*)::int FROM pages WHERE chapter_id = c.id) AS pages, false AS read
 	FROM chapters c LEFT JOIN groups g ON g.id = c.group_id `
 
@@ -213,11 +214,11 @@ func (s *Store) Chapter(ctx context.Context, id string) (*Chapter, error) {
 
 func (s *Store) SaveChapter(ctx context.Context, c Chapter) (id string, err error) {
 	if c.ID == "" {
-		err = s.pool.QueryRow(ctx, `INSERT INTO chapters (work_id, number, title, published_at, group_id) VALUES ($1, $2::text::numeric, $3, $4, $5) RETURNING id::text`,
-			c.WorkID, c.Number, c.Title, c.PublishedAt, c.GroupID).Scan(&id)
+		err = s.pool.QueryRow(ctx, `INSERT INTO chapters (work_id, number, title, published_at, group_id, ai) VALUES ($1, $2::text::numeric, $3, $4, $5, $6) RETURNING id::text`,
+			c.WorkID, c.Number, c.Title, c.PublishedAt, c.GroupID, c.AI).Scan(&id)
 	} else {
-		err = s.pool.QueryRow(ctx, `UPDATE chapters SET number = $2::text::numeric, title = $3, published_at = $4, group_id = $5 WHERE id = $1 RETURNING id::text`,
-			c.ID, c.Number, c.Title, c.PublishedAt, c.GroupID).Scan(&id)
+		err = s.pool.QueryRow(ctx, `UPDATE chapters SET number = $2::text::numeric, title = $3, published_at = $4, group_id = $5, ai = $6 WHERE id = $1 RETURNING id::text`,
+			c.ID, c.Number, c.Title, c.PublishedAt, c.GroupID, c.AI).Scan(&id)
 	}
 	return id, clean(err)
 }

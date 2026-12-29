@@ -6,7 +6,7 @@ export type Work = {
   kind: string; status: string; direction: string; adult: boolean; published: boolean; genres: string[];
   mangadex?: string; chapters: number; latest: string | null; coverUrl: string;
 };
-export type Chapter = { id: string; workId: string; groupId: string | null; groupName: string | null; number: string; title: string; publishedAt: string | null; pages: number };
+export type Chapter = { id: string; workId: string; groupId: string | null; groupName: string | null; number: string; title: string; ai: boolean; publishedAt: string | null; pages: number };
 export type Page = { id: string; url: string; width: number; height: number };
 export type Person = { id: string; name: string; email: string };
 export type Reported = { kind: "comment" | "list"; id: string; userId: string; nick: string; muted: boolean; text: string; where: string; url: string; reports: number };

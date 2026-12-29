@@ -22,7 +22,8 @@ legend { font-weight: 600; padding: 0 .4rem; }
 .items small { margin-top: .15rem; }
 .items img, .nocover { width: 48px; height: 68px; object-fit: cover; border-radius: 3px; background: var(--raise); flex: none; }
 .items .button { flex: none; }
-.tag { padding: .15rem .55rem; border-radius: 3px; background: var(--raise); font-size: .85rem; font-weight: 600; }
+.items .tag { flex: none; }
+.inline .check { min-height: 3rem; }
 .coverbox { display: grid; gap: var(--gap); }
 .coverbox img, .nocover.big { width: 100%; height: auto; aspect-ratio: 320 / 456; object-fit: cover; border-radius: 4px; }
 .button:has(input:focus-visible), .drop:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
@@ -55,4 +56,7 @@ blockquote { margin: .6rem 0 .9rem; padding: .85rem 1.1rem; border-radius: 4px; 
 .bulk .done { opacity: .6; }
 .warn { color: var(--danger); }
 .note progress { width: 100%; margin: .6rem 0; }
-.bulk + .cols, .cols + .note, .note + .actions, .cols + .actions { margin-top: 1.25rem; }
+.bulk + .cols, .cols + .check, .check + .note, .check + .actions, .cols + .note, .note + .actions, .cols + .actions { margin-top: 1.25rem; }
+@media (max-width: 480px) {
+  .items li > :has(.tag) { flex-wrap: wrap; gap: .4rem .6rem; }
+}

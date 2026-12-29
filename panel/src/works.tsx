@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, type Chapter, type Group, labels, type Me, type Work } from "./api";
-import { Check, Field, go, Link, Loading, splitLines, splitList, submit, useAction, useData } from "./ui";
+import { Check, Field, go, GroupField, Link, Loading, splitLines, splitList, submit, useAction, useData } from "./ui";
 
 export function Works({ me }: { me: Me }) {
   const { data, error } = useData(() => api<Work[]>("GET", "/obras"));
@@ -112,21 +112,22 @@ function Chapters({ data, me }: { data: Loaded; me: Me }) {
   const last = chapters[0]?.number;
   const [number, setNumber] = useState(last ? String(Math.floor(Number(last)) + 1) : "1");
   const [groupId, setGroup] = useState(me.edit ? "" : groups[0]!.id);
+  const [ai, setAI] = useState(false);
   const { busy, run, note } = useAction();
   const create = () => run(async () => {
-    const c = await api<{ id: string }>("POST", `/obras/${work.id}/capitulos`, { number, title: "", publishedAt: null, groupId: groupId || null });
+    const c = await api<{ id: string }>("POST", `/obras/${work.id}/capitulos`, { number, title: "", publishedAt: null, groupId: groupId || null, ai });
     go(`capitulos/${c.id}`);
   });
   const mine = (c: Chapter) => me.edit || groups.some((g) => g.id === c.groupId);
   return <section><div className="row"><h2>Capítulos</h2><Link to={`obras/${work.id}/enviar`} className="button quiet small">Enviar vários por arquivo</Link></div>
     <form className="inline" onSubmit={submit(create)}>
       <Field label="Número"><input required inputMode="decimal" pattern="\d{1,5}([.,]\d{1,2})?" value={number} onChange={(e) => setNumber(e.target.value)} /></Field>
-      {groups.length > 0 && <Field label="Grupo"><select value={groupId} onChange={(e) => setGroup(e.target.value)}>
-        {me.edit && <option value="">Nenhum</option>}{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
+      <GroupField groups={groups} edit={me.edit} value={groupId} onChange={setGroup} />
+      <Check label="Traduzido com IA" checked={ai} onChange={setAI} />
       <button className="button" disabled={busy}>Criar capítulo</button>
     </form>{note}
     {chapters.length === 0 ? <p className="soft">Nenhum capítulo ainda.</p> : <ul className="items">{chapters.map((c) => {
-      const body = <><span><strong>Capítulo {c.number}{c.title && `: ${c.title}`}</strong><small className="soft">{c.pages === 1 ? "1 página" : `${c.pages} páginas`}{c.groupName && ` · ${c.groupName}`}</small></span><small>{when(c)}</small></>;
+      const body = <><span><strong>Capítulo {c.number}{c.title && `: ${c.title}`}</strong><small className="soft">{c.pages === 1 ? "1 página" : `${c.pages} páginas`}</small></span>{c.groupName && <em className="tag">{c.groupName}</em>}{c.ai && <em className="tag ai">IA</em>}<small>{when(c)}</small></>;
       return <li key={c.id}>{mine(c) ? <Link to={`capitulos/${c.id}`}>{body}</Link> : <div>{body}</div>}</li>;
     })}</ul>}
   </section>;
