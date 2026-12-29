@@ -174,6 +174,11 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Cache-Control", cache)
 		assets.ServeHTTP(w, r)
 	})
+	// O endereço é o do site antigo; sem ele, quem o visitou continua com o service worker de lá.
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFileFS(w, r, static, "sw.js")
+	})
 	if s.cfg.MediaDir != "" {
 		mux.Handle("GET /media/", http.StripPrefix("/media/", media.Handler(s.cfg.MediaDir)))
 	}

@@ -497,6 +497,9 @@ func TestRequests(t *testing.T) {
 	s.get("", "/entrar/retorno?code=x&state=", 400)
 	s.get("", "/listas/nao-e-uuid", 404)
 	s.get("", "/catalogo?q=%00%ff", 200)
+	if w := s.do("", "GET", "/sw.js", nil, ""); w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/javascript") {
+		t.Error("sw.js:", w.Code, w.Header())
+	}
 }
 
 func TestLocal(t *testing.T) {
