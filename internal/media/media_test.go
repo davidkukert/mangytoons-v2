@@ -66,7 +66,7 @@ func TestFolder(t *testing.T) {
 		}
 		c, _, err := image.DecodeConfig(f)
 		f.Close()
-		if err != nil || c.Width != w {
+		if err != nil || c.Width != min(w, 1000) { // uma capa menor não é ampliada
 			t.Fatal(c.Width, err)
 		}
 	}

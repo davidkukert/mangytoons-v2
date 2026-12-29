@@ -1,12 +1,7 @@
-{{define "main"}}{{$w := .Data.Work}}<div class="wrap">
-<section class="work">
-  {{template "cover" (dict "cover" $w.Cover "title" $w.Title "sizes" "(max-width: 600px) 45vw, 260px")}}
-  <div>
-    <p class="over">{{label $w.Kind}} · {{label $w.Status}}{{if $w.Adult}} · 18+{{end}}</p>
-    <h1>{{$w.Title}}</h1>
-    {{with $w.AltTitles}}<p class="soft">{{range $i, $t := .}}{{if $i}} · {{end}}{{$t}}{{end}}</p>{{end}}
-    {{if or $w.Author $w.Artist}}<dl>{{with $w.Author}}<div><dt>Roteiro</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}{{with $w.Artist}}<div><dt>Arte</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}</dl>{{end}}
-    <div class="actions">
+{{define "main"}}{{$w := .Data.Work}}<div class="work wrap">
+<aside>
+  {{template "cover" (dict "cover" $w.Cover "title" $w.Title "sizes" "(max-width: 860px) 100vw, 340px")}}
+  <div class="actions">
       {{if .Data.Resume}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Resume.Number}}{{if gt .Data.Resume.Page 1}}?p={{.Data.Resume.Page}}{{end}}">Continuar no capítulo {{.Data.Resume.Number}}</a>
       {{else if .Data.First}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.First}}">Começar a ler</a>{{end}}
       {{if .User}}
@@ -18,12 +13,16 @@
         <a href="/listas#nova">Criar uma lista</a></div></details>
       {{else}}<a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para salvar</a>{{end}}
     </div>
-  </div>
-</section>
-{{with $w.Synopsis}}<p class="synopsis">{{.}}</p>{{end}}
-{{with $w.Genres}}<p class="chips">{{range .}}<a href="/catalogo?genero={{slug .}}">{{.}}</a>{{end}}</p>{{end}}
-<section><h2>Capítulos <span class="soft">{{len .Data.Chapters}}</span></h2>
-{{if .Data.Chapters}}<ol class="chapters">{{range .Data.Chapters}}
-<li{{if .Read}} class="read"{{end}}><a href="/obras/{{$w.Slug}}/{{.Number}}"><strong>Capítulo {{.Number}}</strong>{{with .Title}} <span>{{.}}</span>{{end}}{{if .Read}} <small>Lido</small>{{end}}</a>{{if .GroupSlug}}<a class="soft" href="/grupos/{{.GroupSlug}}">{{.GroupName}}</a>{{end}}<time class="soft" datetime="{{.PublishedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .PublishedAt}}</time></li>{{end}}
-</ol>{{else}}<p class="soft">Nenhum capítulo publicado ainda.</p>{{end}}</section>
+</aside>
+<div class="about">
+  <p class="facts"><span>{{label $w.Kind}}</span><span>{{label $w.Status}}</span>{{if $w.Adult}}<span>18+</span>{{end}}</p>
+  <h1>{{$w.Title}}</h1>
+  {{with $w.AltTitles}}<p class="soft">{{range $i, $t := .}}{{if $i}}, {{end}}{{$t}}{{end}}</p>{{end}}
+  {{with $w.Synopsis}}<p class="synopsis">{{.}}</p>{{end}}
+  <dl>{{with $w.Author}}<div><dt>Roteiro</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}{{with $w.Artist}}<div><dt>Arte</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}{{with $w.Genres}}<div><dt>Gêneros</dt><dd>{{range $i, $g := .}}{{if $i}}, {{end}}<a href="/catalogo?genero={{slug $g}}">{{$g}}</a>{{end}}</dd></div>{{end}}</dl>
+  <h2>{{plural (len .Data.Chapters) "capítulo" "capítulos"}}</h2>
+  {{if .Data.Chapters}}<ol class="chapters">{{range .Data.Chapters}}
+  <li{{if .Read}} class="read"{{end}}><a href="/obras/{{$w.Slug}}/{{.Number}}"><b aria-hidden="true">{{.Number}}</b><strong>{{if .Title}}<span class="sr">Capítulo {{.Number}}: </span>{{.Title}}{{else}}Capítulo {{.Number}}{{end}}</strong>{{if .Read}}<small>Lido</small>{{end}}</a><span class="soft">{{if .GroupSlug}}<a href="/grupos/{{.GroupSlug}}">{{.GroupName}}</a>, {{end}}<time datetime="{{.PublishedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .PublishedAt}}</time></span></li>{{end}}
+  </ol>{{else}}<p class="soft">Nenhum capítulo publicado ainda.</p>{{end}}
+</div>
 </div>{{end}}

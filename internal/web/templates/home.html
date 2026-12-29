@@ -1,18 +1,14 @@
 {{define "main"}}<div class="wrap">
 <h1 class="sr">Mangytoons</h1>
-{{with .Data.Resumes}}<section><h2>Continue lendo</h2>{{template "resumes" .}}</section>{{end}}
 {{if .Data.Latest}}
-{{$hero := index .Data.Latest 0}}{{if not .Data.Resumes}}
-<section class="hero">
-  {{template "cover" (dict "cover" $hero.Cover "title" $hero.Title "sizes" "(max-width: 600px) 40vw, 260px")}}
-  <div>
-    <p class="over">{{label $hero.Kind}} atualizado {{ago $hero.LatestAt}}</p>
-    <h2>{{$hero.Title}}</h2>
-    <p class="clamp">{{$hero.Synopsis}}</p>
-    <p class="actions">{{if $hero.Latest}}<a class="button" href="/obras/{{$hero.Slug}}/{{$hero.Latest}}">Ler capítulo {{$hero.Latest}}</a>{{end}}<a class="button quiet" href="/obras/{{$hero.Slug}}">Ver obra</a></p>
-  </div>
-</section>{{end}}
-<section><div class="row"><h2>Atualizações</h2><a href="/catalogo">Ver catálogo</a></div>{{template "grid" .Data.Latest}}</section>
-{{with .Data.Genres}}<section><h2>Gêneros</h2><p class="chips">{{range .}}<a href="/catalogo?genero={{.Slug}}">{{.Name}}</a>{{end}}</p></section>{{end}}
+<ul class="panels n{{len .Data.Panels}}" aria-label="Últimos lançamentos">{{range $i, $w := .Data.Panels}}
+<li><a href="{{if .Latest}}/obras/{{.Slug}}/{{.Latest}}{{else}}/obras/{{.Slug}}{{end}}">
+  {{template "cover" (dict "cover" .Cover "title" "" "sizes" (index $.Data.Sizes $i))}}
+  <span><strong>{{.Title}}</strong>{{if .Latest}}<em>{{if eq $i 0}}Ler capítulo {{.Latest}}{{else}}Capítulo {{.Latest}}{{end}}</em>{{end}}</span>
+</a></li>{{end}}
+</ul>
+{{with .Data.Resumes}}<section><h2>Continue lendo</h2>{{template "resumes" .}}</section>{{end}}
+<section><div class="row"><h2>Atualizações</h2><a href="/catalogo">Ver catálogo</a></div>{{template "updates" .Data.Latest}}</section>
+{{with .Data.Genres}}<section><h2>Gêneros</h2><p class="genres">{{range .}}<a href="/catalogo?genero={{.Slug}}">{{.Name}}</a> {{end}}</p></section>{{end}}
 {{else}}<div class="empty"><h2>As primeiras obras chegam em breve</h2>{{if .Staff}}<p><a class="button" href="/painel/">Cadastrar uma obra</a></p>{{end}}</div>{{end}}
 </div>{{end}}

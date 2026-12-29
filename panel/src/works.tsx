@@ -35,24 +35,26 @@ export function WorkPage({ id, me }: { id: string; me: Me }) {
   if (!data) return <Loading error={error} />;
   const { work } = data;
   return <>
-    <p><Link to="">Obras</Link></p>
+    <p className="crumbs"><Link to="">Obras</Link></p>
     <div className="row"><h1>{isNew ? "Nova obra" : work.title}</h1>{work.published && <a href={`/obras/${work.slug}`}>Ver no site</a>}</div>
-    {!isNew && <Chapters data={data} me={me} />}
-    {me.edit && !isNew && <Cover work={work} reload={reload} />}
-    {me.edit && <Form key={id} data={data} reload={reload} />}
-    {me.edit && !isNew && <Remove work={work} />}
+    <div className={me.edit && !isNew ? "wide-form" : undefined}>
+      {me.edit && !isNew && <Cover work={work} reload={reload} />}
+      {!isNew && <Chapters data={data} me={me} />}
+      {me.edit && <Form key={id} data={data} reload={reload} />}
+      {me.edit && !isNew && <Remove work={work} />}
+    </div>
   </>;
 }
 
 function Cover({ work, reload }: { work: Work; reload: () => void }) {
   const { busy, run, note } = useAction();
   const send = (file?: File) => file && run(async () => { await api("PUT", `/obras/${work.id}/capa`, file); await reload(); });
-  return <section><h2>Capa</h2><div className="coverbox">
-    {work.coverUrl ? <img src={work.coverUrl} alt="Capa atual" width="140" /> : <span className="nocover big" />}
+  return <aside><div className="coverbox">
+    {work.coverUrl ? <img src={work.coverUrl} alt="Capa atual" width="320" /> : <span className="nocover big" />}
     <div><label className={`button quiet${busy ? " busy" : ""}`}>{busy ? "Enviando…" : work.coverUrl ? "Trocar capa" : "Enviar capa"}
       <input className="sr" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { send(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      <p className="soft">JPEG, PNG ou WebP, em pé. O ideal é 640 × 912 ou maior.</p>{note}</div>
-  </div></section>;
+      <p className="soft">JPEG, PNG ou WebP, em pé. O ideal é 1080 × 1539.</p>{note}</div>
+  </div></aside>;
 }
 
 function Form({ data, reload }: { data: Loaded; reload: () => void }) {

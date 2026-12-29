@@ -18,7 +18,7 @@ export function GroupPage({ id }: { id: string }) {
   const { data, error, reload } = useData<{ group: Group; members: Person[] }>(async () => isNew
     ? { group: { id: "", name: "", description: "", link: "", active: true, works: 0, members: 0 }, members: [] } : api("GET", `/grupos/${id}`), id);
   if (!data) return <Loading error={error} />;
-  return <><p><Link to="grupos">Grupos</Link></p><h1>{isNew ? "Novo grupo" : data.group.name}</h1>
+  return <><p className="crumbs"><Link to="grupos">Grupos</Link></p><h1>{isNew ? "Novo grupo" : data.group.name}</h1>
     {!isNew && <Members group={data.group} members={data.members} reload={reload} />}
     <Form key={id} group={data.group} reload={reload} /></>;
 }

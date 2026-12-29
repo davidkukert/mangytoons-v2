@@ -1,7 +1,7 @@
 {{define "main"}}<div class="wrap">
 <h1>Catálogo</h1>
 <form class="filters" action="/catalogo">
-  <label class="wide">Busca<input type="search" name="q" value="{{.Data.F.Query}}" maxlength="100"></label>
+  <label class="wide">Título ou autor<input type="search" name="q" value="{{.Data.F.Query}}" maxlength="100"></label>
   <label>Gênero<select name="genero"><option value="">Todos</option>{{range .Data.Genres}}<option value="{{.Slug}}"{{if eq .Slug $.Data.F.Genre}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   <label>Tipo<select name="tipo"><option value="">Todos</option>{{range .Data.Kinds}}<option value="{{.}}"{{if eq . $.Data.F.Kind}} selected{{end}}>{{label .}}</option>{{end}}</select></label>
   <label>Situação<select name="status"><option value="">Todas</option>{{range .Data.Statuses}}<option value="{{.}}"{{if eq . $.Data.F.Status}} selected{{end}}>{{label .}}</option>{{end}}</select></label>

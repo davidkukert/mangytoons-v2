@@ -9,13 +9,14 @@
 
 {{define "main"}}{{$w := .Data.Work}}{{$c := .Data.Chapter}}
 <div class="reader" data-chapter="{{$c.ID}}" data-start="{{.Data.Start}}" data-direction="{{$w.Direction}}" data-track="{{if .User}}1{{end}}"{{with .Data.Next}} data-next="/obras/{{$w.Slug}}/{{.}}"{{end}}{{with .Data.Prev}} data-prev="/obras/{{$w.Slug}}/{{.}}"{{end}}>
-<div class="bar wrap">
-  <div><a href="/obras/{{$w.Slug}}">{{$w.Title}}</a><h1>Capítulo {{$c.Number}}{{with $c.Title}}: {{.}}{{end}}</h1></div>
-  <label class="jump"><span class="sr">Ir para o capítulo</span><select data-jump>{{range .Data.Chapters}}<option value="/obras/{{$w.Slug}}/{{.Number}}"{{if eq .ID $c.ID}} selected{{end}}>Capítulo {{.Number}}</option>{{end}}</select></label>
+<div class="bar">
+  <a class="leave" href="/obras/{{$w.Slug}}" aria-label="Voltar para {{$w.Title}}">{{template "icon" "back"}}</a>
+  <div><p>{{$w.Title}}</p><h1>Capítulo {{$c.Number}}{{with $c.Title}}: {{.}}{{end}}</h1></div>
   <button class="button quiet small" type="button" data-mode hidden></button>
+  <label class="jump"><span class="sr">Ir para o capítulo</span><select data-jump>{{range .Data.Chapters}}<option value="/obras/{{$w.Slug}}/{{.Number}}"{{if eq .ID $c.ID}} selected{{end}}>Cap. {{.Number}}</option>{{end}}</select></label>
 </div>
 <div class="pages">{{range $i, $p := .Data.Pages}}<img src="{{media .Key}}" width="{{.Width}}" height="{{.Height}}" alt="Página {{add $i 1}}"{{if gt $i 1}} loading="lazy"{{end}}>{{end}}</div>
-<p class="count" aria-live="polite" hidden></p>
+<p class="count" hidden></p><div class="meter" aria-hidden="true"><i></i></div>
 </div>
 <div class="wrap narrow">
 <nav class="pager" aria-label="Capítulos">{{with .Data.Prev}}<a class="button quiet" href="/obras/{{$w.Slug}}/{{.}}">Capítulo {{.}}</a>{{end}}{{if .Data.Next}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Next}}">Próximo: capítulo {{.Data.Next}}</a>{{else}}<a class="button quiet" href="/obras/{{$w.Slug}}">Você está em dia. Voltar à obra</a>{{end}}</nav>

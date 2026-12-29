@@ -11,7 +11,7 @@ export function ChapterPage({ id, me }: { id: string; me: Me }) {
   const { chapter: c, work } = data;
   const live = work.published && c.publishedAt && new Date(c.publishedAt) <= new Date() && data.pages.length > 0;
   return <>
-    <p><Link to="">Obras</Link> / <Link to={`obras/${work.id}`}>{work.title}</Link></p>
+    <p className="crumbs"><Link to="">Obras</Link> / <Link to={`obras/${work.id}`}>{work.title}</Link></p>
     <div className="row"><h1>Capítulo {c.number}</h1>{live && <a href={`/obras/${work.slug}/${c.number}`}>Ver no site</a>}</div>
     <Pages chapter={c} saved={data.pages} reload={reload} />
     <Settings key={JSON.stringify(c)} data={data} me={me} reload={reload} />

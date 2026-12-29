@@ -126,7 +126,7 @@ func SavePage(ctx context.Context, s Storage, body []byte) (*Page, error) {
 }
 
 // Larguras geradas para cada capa.
-var CoverWidths = []int{320, 640}
+var CoverWidths = []int{320, 640, 1080}
 
 func CoverKey(base string, width int) string { return fmt.Sprintf("%s-%d.jpeg", base, width) }
 

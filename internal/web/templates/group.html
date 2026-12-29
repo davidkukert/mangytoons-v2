@@ -1,4 +1,4 @@
-{{define "main"}}<div class="wrap"><p class="over">Grupo</p><h1>{{.Data.Group.Name}}</h1>
+{{define "main"}}<div class="wrap"><p class="facts"><span>Grupo</span></p><h1>{{.Data.Group.Name}}</h1>
 {{with .Data.Group.Description}}<p class="synopsis">{{.}}</p>{{end}}
 {{with .Data.Group.Link}}<p><a href="{{.}}" rel="noopener nofollow">{{.}}</a></p>{{end}}
 <section><h2>Obras</h2>{{if .Data.Works}}{{template "grid" .Data.Works}}{{else}}<p class="soft">Nenhum capítulo publicado ainda.</p>{{end}}</section></div>{{end}}
