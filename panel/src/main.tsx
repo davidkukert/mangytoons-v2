@@ -14,7 +14,7 @@ function Screen({ path, me }: { path: string; me: Me }) {
   const catalog = me.edit || me.groups.length > 0;
   if (me.edit && area === "importar") return <Import />;
   if (catalog && area === "obras" && id && action === "enviar") return <BulkPage key={id} id={id} me={me} />;
-  if (catalog && area === "obras" && id) return <WorkPage key={id} id={id} me={me} />;
+  if (catalog && area === "obras" && id) return <WorkPage key={id} id={id} me={me} info={action === "dados"} />;
   if (catalog && area === "capitulos" && id) return <ChapterPage key={id} id={id} me={me} />;
   if (me.edit && area === "grupos") return id ? <GroupPage key={id} id={id} /> : <Groups />;
   if (me.moderate && (area === "denuncias" || !catalog)) return <Reports />;

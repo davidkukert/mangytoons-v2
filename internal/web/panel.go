@@ -118,6 +118,7 @@ func (s *Server) panelAPI() map[string]apiHandler {
 		"PUT " + p + "/obras/{id}/capa":           editor(s.apiCover),
 		"POST " + p + "/obras/{id}/capa/mangadex": editor(s.apiImportCover),
 		"POST " + p + "/obras/{id}/capitulos":     s.apiSaveChapter,
+		"PATCH " + p + "/obras/{id}/capitulos":    s.apiPatchChapters,
 		"GET " + p + "/capitulos/{id}":            s.apiChapter,
 		"PUT " + p + "/capitulos/{id}":            s.apiSaveChapter,
 		"DELETE " + p + "/capitulos/{id}":         s.apiDeleteChapter,
@@ -323,6 +324,52 @@ func (s *Server) apiSaveChapter(v *staff) (any, error) {
 		return nil, problem{http.StatusConflict, "Esta obra já tem um capítulo com este número."}
 	}
 	return map[string]string{"id": id}, err
+}
+
+// apiPatchChapters muda vários capítulos da obra; se um deles não puder mudar, nenhum muda.
+func (s *Server) apiPatchChapters(v *staff) (any, error) {
+	var in struct {
+		IDs []string `json:"ids"`
+		store.ChapterPatch
+	}
+	if err := v.read(&in); err != nil {
+		return nil, err
+	}
+	ctx, work := v.r.Context(), v.r.PathValue("id")
+	groups, err := s.groups(v, work)
+	if err != nil {
+		return nil, err
+	}
+	if len(in.IDs) == 0 {
+		return nil, bad("Escolha os capítulos.")
+	}
+	if g := in.GroupID; g != nil && !has(groups, g) && (*g != "" || !v.edit) {
+		return nil, bad("Escolha um dos seus grupos.")
+	}
+	chapters, err := s.store.Chapters(ctx, work)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]store.Chapter{}
+	for _, c := range chapters {
+		byID[c.ID] = c
+	}
+	var empty []string
+	for _, id := range in.IDs {
+		c, ok := byID[id]
+		switch {
+		case !ok:
+			return nil, problem{http.StatusNotFound, "Um dos capítulos foi apagado em outra aba. Recarregue a página."}
+		case !v.edit && !has(groups, c.GroupID):
+			return nil, errForbidden
+		case in.Publish != nil && *in.Publish && c.Pages == 0:
+			empty = append(empty, c.Number)
+		}
+	}
+	if len(empty) > 0 {
+		return nil, bad("Nada mudou: envie as páginas antes de publicar. Sem páginas: " + strings.Join(empty, ", ") + ".")
+	}
+	return nil, s.store.PatchChapters(ctx, in.IDs, in.ChapterPatch)
 }
 
 type pageOut struct {
