@@ -506,3 +506,39 @@ func TestLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestPatchChapters(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("tradutor")
+	group := s.api("editor", "POST", "/grupos", map[string]any{"name": "Lua", "active": true}, 200)["id"].(string)
+	other := s.api("editor", "POST", "/grupos", map[string]any{"name": "Sol", "active": true}, 200)["id"].(string)
+	s.api("editor", "POST", "/grupos/"+group+"/pessoas", map[string]any{"email": "tradutor@x.test"}, 200)
+	w := s.work("Obra", map[string]any{"allowed": []string{group}})
+	path := "/obras/" + w + "/capitulos"
+	soon := time.Now().Add(time.Hour)
+	live, planned, empty := s.chapter(w, "1", 1, past()), s.chapter(w, "2", 1, &soon), s.chapter(w, "3", 0, nil)
+	foreign := s.chapter(s.work("Outra", nil), "1", 1, nil)
+	state := func() string {
+		return s.text(`SELECT string_agg(concat_ws(' ', coalesce(g.name, '-'), ai, CASE WHEN published_at IS NULL THEN 'rascunho' WHEN published_at < now() - interval '30 minutes' THEN 'antigo' WHEN published_at <= now() THEN 'novo' ELSE 'agendado' END), ', ' ORDER BY number)
+			FROM chapters c LEFT JOIN groups g ON g.id = c.group_id WHERE work_id = $1`, w)
+	}
+	check := func(who string, in map[string]any, code int, want string) {
+		t.Helper()
+		s.api(who, "PATCH", path, in, code)
+		if got := state(); got != want {
+			t.Errorf("%v: %s", in, got)
+		}
+	}
+	start := "- f antigo, - f agendado, - f rascunho"
+	check("editor", map[string]any{"ids": []string{}, "ai": true}, 400, start)
+	check("editor", map[string]any{"ids": []string{live, foreign}, "ai": true}, 404, start)
+	check("editor", map[string]any{"ids": []string{live, planned, empty}, "ai": true, "publish": true}, 400, start) // um sem páginas: nada muda
+	check("tradutor", map[string]any{"ids": []string{live}, "groupId": group}, 403, start)
+
+	check("editor", map[string]any{"ids": []string{live, planned}, "groupId": group}, 200, "Lua f antigo, Lua f agendado, - f rascunho")
+	check("tradutor", map[string]any{"ids": []string{live, planned}, "groupId": other}, 400, "Lua f antigo, Lua f agendado, - f rascunho")
+	check("tradutor", map[string]any{"ids": []string{live, planned}, "groupId": ""}, 400, "Lua f antigo, Lua f agendado, - f rascunho")
+	check("tradutor", map[string]any{"ids": []string{live, planned}, "ai": true, "publish": true}, 200, "Lua t antigo, Lua t novo, - f rascunho")
+	check("editor", map[string]any{"ids": []string{live, empty}, "groupId": "", "ai": false, "publish": false}, 200, "- f rascunho, Lua t novo, - f rascunho")
+}

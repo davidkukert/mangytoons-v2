@@ -57,6 +57,25 @@ blockquote { margin: .6rem 0 .9rem; padding: .85rem 1.1rem; border-radius: 4px; 
 .warn { color: var(--danger); }
 .note progress { width: 100%; margin: .6rem 0; }
 .bulk + .cols, .cols + .check, .check + .note, .check + .actions, .cols + .note, .note + .actions, .cols + .actions { margin-top: 1.25rem; }
+.tabs { display: flex; gap: .4rem; margin: .5rem 0 2rem; border-bottom: 1px solid var(--line); }
+.tabs a { padding: .7rem 1.1rem; border-bottom: 3px solid #0000; color: var(--soft); font-weight: 600; text-decoration: none; }
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-current] { border-color: var(--accent); color: var(--text); }
+.pickbar { position: sticky; top: var(--bar); z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.5rem; padding: .6rem .9rem; border-radius: 4px; background: var(--card); }
+.pickbar > span { flex: 1; }
+.items.picks { margin-top: 0; }
+.items.picks li { display: flex; align-items: center; border-top: 1px solid var(--line); }
+.items.picks li:first-child { border-top: 0; }
+.items.picks li > * { border-top: 0; }
+.items.picks li > :last-child { flex: 1; min-width: 0; }
+.items.picks li > .pick { flex: none; align-self: stretch; width: 3rem; padding-left: .9rem; user-select: none; }
+label.pick { cursor: pointer; }
+dialog { width: min(30rem, calc(100vw - 2rem)); padding: 1.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+dialog::backdrop { background: #000a; }
+dialog h2 { margin: 0; }
+dialog :is(select, input) { background: var(--bg); }
 @media (max-width: 480px) {
+  .pickbar > span { order: 3; flex-basis: 100%; }
+  .pickbar .button { margin-left: auto; }
   .items li > :has(.tag) { flex-wrap: wrap; gap: .4rem .6rem; }
 }

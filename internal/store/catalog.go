@@ -223,6 +223,23 @@ func (s *Store) SaveChapter(ctx context.Context, c Chapter) (id string, err erro
 	return id, clean(err)
 }
 
+// ChapterPatch muda só o que vier preenchido.
+type ChapterPatch struct {
+	GroupID *string `json:"groupId"` // vazio tira o grupo
+	AI      *bool   `json:"ai"`
+	Publish *bool   `json:"publish"` // true põe no ar agora; false volta para rascunho
+}
+
+// PatchChapters muda vários capítulos de uma vez. Quem já está no ar mantém a data.
+func (s *Store) PatchChapters(ctx context.Context, ids []string, p ChapterPatch) error {
+	_, err := s.pool.Exec(ctx, `UPDATE chapters SET
+		group_id = CASE WHEN $2::text IS NULL THEN group_id ELSE nullif($2, '')::uuid END,
+		ai = coalesce($3, ai),
+		published_at = CASE WHEN $4::boolean IS NULL THEN published_at WHEN $4 THEN least(published_at, now()) END
+		WHERE id = ANY($1::uuid[])`, ids, p.GroupID, p.AI, p.Publish)
+	return clean(err)
+}
+
 func (s *Store) DeleteChapter(ctx context.Context, id string) error {
 	return s.exec(ctx, `DELETE FROM chapters WHERE id = $1`, id)
 }
