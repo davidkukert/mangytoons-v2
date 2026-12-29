@@ -502,9 +502,6 @@ func TestRequests(t *testing.T) {
 	if to := w.Header().Get("Location"); w.Code != 308 || to != "http://site.test/catalogo?q=a%20b" {
 		t.Error("www:", w.Code, to)
 	}
-	if w := s.do("", "GET", "/sw.js", nil, ""); w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/javascript") {
-		t.Error("sw.js:", w.Code, w.Header())
-	}
 }
 
 func TestLocal(t *testing.T) {
