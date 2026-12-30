@@ -641,6 +641,60 @@ func TestRatings(t *testing.T) {
 	}
 }
 
+func TestSimilar(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	add := func(title string, adult bool, author string, genres ...string) string {
+		w := s.work(title, map[string]any{"adult": adult, "author": author, "genres": genres})
+		return s.chapter(w, "1", 1, past())
+	}
+	add("Base", false, "Lia", "Ação", "Xadrez")
+	add("Comum", false, "", "Ação")
+	rare := add("Rara", false, "", "Xadrez")
+	add("Mesma autora", false, "lia")
+	add("Adulta", true, "Lia", "Ação", "Xadrez")
+	add("Adulta também", true, "Lia")
+	add("Nada em comum", false, "Rui", "Drama")
+	for _, title := range []string{"Outra", "Mais uma"} { // Ação fica comum; os rascunhos não aparecem
+		s.work(title, map[string]any{"genres": []string{"Ação"}})
+	}
+	similar := func(who, path string) string {
+		t.Helper()
+		_, page, _ := strings.Cut(s.get(who, path, 200), `class="similar"`)
+		page, _, _ = strings.Cut(page, "</section>")
+		out := []string{}
+		for _, part := range strings.Split(page, `href="/obras/`)[1:] {
+			slug, _, _ := strings.Cut(part, `"`)
+			out = append(out, slug)
+		}
+		return strings.Join(out, " ")
+	}
+	check := func(who, path, want string) {
+		t.Helper()
+		if got := similar(who, path); got != want {
+			t.Errorf("%s como %q: %q, esperado %q", path, who, got, want)
+		}
+	}
+	check("", "/obras/base", "mesma-autora rara comum")
+	check("", "/obras/base/1", "mesma-autora rara comum")
+	check("", "/obras/adulta-tambem", "adulta mesma-autora base") // no empate, a mais recente
+	check("", "/obras/nada-em-comum", "")
+	s.login("ana")
+	s.form("ana", "/progresso", 204, "capitulo", rare, "pagina", "1")
+	check("ana", "/obras/base", "mesma-autora comum") // já abriu
+	drama := s.text(`SELECT c.id::text FROM chapters c JOIN works w ON w.id = c.work_id WHERE w.slug = 'nada-em-comum'`)
+	for i := range 3 { // quem lê uma lê a outra
+		who := fmt.Sprint("r", i)
+		s.login(who)
+		s.form(who, "/progresso", 204, "capitulo", drama, "pagina", "1")
+		check("", "/obras/nada-em-comum", "")
+		s.form(who, "/progresso", 204, "capitulo", rare, "pagina", "1")
+	}
+	check("", "/obras/nada-em-comum", "rara")
+	s.chapter(s.text(`SELECT id::text FROM works WHERE slug = 'base'`), "2", 1, past())
+	check("", "/obras/base/1", "") // ainda há o próximo capítulo
+}
+
 func TestIssues(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)

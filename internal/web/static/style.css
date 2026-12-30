@@ -220,6 +220,8 @@ dialog :is(select, input:not([type=checkbox]), textarea) { background: var(--bg)
 .genres a { margin-right: 1.4rem; color: var(--text); text-decoration: none; white-space: nowrap; }
 .genres a:hover { color: var(--accent); }
 
+.similar { margin-top: 3.5rem; }
+.similar ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 45%), 1fr)); gap: 2rem 1rem; margin: 0; padding: 0; list-style: none; }
 .card { display: block; color: var(--text); text-decoration: none; }
 .frame { position: relative; display: block; overflow: hidden; border-radius: 4px; }
@@ -354,8 +356,9 @@ progress::-moz-progress-bar { background: var(--accent); }
   .install:not([hidden]) { display: grid; }
   .mute { padding: 0 1rem; }
   /* No celular, uma fila que corre para o lado. */
-  .ranking { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(9.5rem, 40vw); margin: 0 -1rem; padding: 1.2rem 1rem .5rem; overflow-x: auto; scroll-padding-inline: 1rem; scroll-snap-type: x proximity; }
-  .ranking li { scroll-snap-align: start; }
+  .ranking, .similar ul { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(9.5rem, 40vw); margin: 0 -1rem; padding: 1.2rem 1rem .5rem; overflow-x: auto; scroll-padding-inline: 1rem; scroll-snap-type: x proximity; }
+  .similar ul { padding-top: 0; }
+  .ranking li, .similar li { scroll-snap-align: start; }
 }
 @media (max-width: 480px) {
   .bar { gap: .4rem; }

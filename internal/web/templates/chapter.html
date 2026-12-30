@@ -29,6 +29,7 @@
 <label>Detalhes<textarea name="detalhe" rows="2" maxlength="300"></textarea></label>
 <p class="result" role="status" hidden></p>
 <div class="actions"><button class="button">Enviar</button><button class="button quiet" type="button" data-close>Fechar</button></div></form></dialog>{{end}}
+{{with .Data.Similar}}{{template "similar" .}}{{end}}
 <section class="comments" id="comentarios"><h2 data-jp="コメント">Comentários <span class="soft">{{.Data.Total}}</span></h2>
 {{if not .User}}<p><a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para comentar</a></p>
 {{else if not .User.Nick}}<p>Para comentar, <a href="/conta?volta={{.Path}}">escolha um apelido</a>.</p>

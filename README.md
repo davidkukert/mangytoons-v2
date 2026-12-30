@@ -7,6 +7,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 - **Leitura** em rolagem ou página a página, no sentido de cada obra, com início, catálogo, busca e filtros.
 - **Biblioteca, progresso e histórico:** a pessoa volta na página em que parou ou segue para o próximo capítulo, e vê tudo o que já abriu.
 - **Notas** de 1 a 5 estrelas, de quem abriu pelo menos um capítulo. A média aparece a partir de 5 notas.
+- **Obras parecidas** no fim da página da obra e do último capítulo, por gênero, autor e leitores em comum.
 - **Avisos** de capítulo novo e de resposta, no site e no celular.
 - **Comentários** por capítulo, com respostas, aviso de spoiler e denúncia.
 - **Listas** de obras, privadas ou públicas.

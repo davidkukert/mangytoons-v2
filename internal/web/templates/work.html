@@ -29,4 +29,5 @@
   <li{{if .Read}} class="read"{{end}}><a href="/obras/{{$w.Slug}}/{{.Number}}"><b aria-hidden="true">{{.Number}}</b><strong>{{if .Title}}<span class="sr">Capítulo {{.Number}}: </span>{{.Title}}{{else}}Capítulo {{.Number}}{{end}}</strong>{{if .Read}}<small>Lido</small>{{end}}</a><span class="soft">{{if .GroupSlug}}<a class="tag" href="/grupos/{{.GroupSlug}}"><span class="sr">Traduzido por </span>{{.GroupName}}</a>{{end}}{{if .AI}}<span class="tag ai" title="Traduzido com IA"><span class="sr">Traduzido com </span>IA</span>{{end}}<time datetime="{{.PublishedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .PublishedAt}}</time></span></li>{{end}}
   </ol>{{else}}<p class="soft">Nenhum capítulo publicado ainda.</p>{{end}}
 </div>
-</div>{{end}}
+</div>
+{{with .Data.Similar}}<div class="wrap">{{template "similar" .}}</div>{{end}}{{end}}

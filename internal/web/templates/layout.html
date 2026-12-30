@@ -69,6 +69,10 @@
 </a>{{if .Latest}}<a class="latest" href="/obras/{{.Slug}}/{{.Latest}}">Capítulo {{.Latest}}</a>{{end}}</li>{{end}}
 </ul>{{end}}
 
+{{define "similar"}}{{if .}}<section class="similar"><h2 data-jp="似た作品">Obras parecidas</h2><ul>{{range .}}
+<li><a class="card" href="/obras/{{.Slug}}"><span class="frame">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "(max-width: 860px) 40vw, 230px" "lazy" true)}}<small>{{label .Kind}}{{if .Adult}} 18+{{end}}</small></span><strong>{{.Title}}</strong></a></li>{{end}}
+</ul></section>{{end}}{{end}}
+
 {{define "updates"}}<ul class="updates">{{range $i, $w := .}}
 <li><a class="what" href="/obras/{{.Slug}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "64px" "lazy" (gt $i 7))}}<span><strong>{{.Title}}</strong><small>{{label .Kind}}{{if .Adult}} 18+{{end}}</small></span></a>
 {{if .Latest}}<a class="go" href="/obras/{{.Slug}}/{{.Latest}}"><b>Cap. {{.Latest}}</b><time datetime="{{.LatestAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .LatestAt}}</time></a>{{end}}</li>{{end}}
