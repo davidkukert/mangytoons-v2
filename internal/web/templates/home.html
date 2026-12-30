@@ -12,6 +12,7 @@
 <ol class="ranking">{{range $i, $w := .}}
 <li><a href="/obras/{{.Slug}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "(max-width: 860px) 40vw, 230px" "lazy" true)}}<b aria-hidden="true">{{add $i 1}}</b><strong>{{.Title}}</strong></a></li>{{end}}
 </ol></section>{{end}}
+<aside class="install" data-browser hidden><img src="{{asset "favicon.svg"}}" alt="" width="48" height="48"><p><strong>Mangytoons na tela inicial</strong>Abre em tela cheia, como um aplicativo.</p><a class="button small" href="/instalar" data-install>Instalar</a><button type="button" class="forget" aria-label="Não mostrar mais" title="Não mostrar mais">{{template "icon" "close"}}</button></aside>
 <section><div class="row"><h2 data-jp="更新">Atualizações</h2><a href="/catalogo">Ver catálogo</a></div>{{template "updates" .Data.Latest}}</section>
 {{with .Data.Genres}}<section><h2 data-jp="ジャンル">Gêneros</h2><p class="genres">{{range .}}<a href="/catalogo?genero={{.Slug}}">{{.Name}}</a> {{end}}</p></section>{{end}}
 {{else}}<div class="empty"><h2 data-jp="近日公開">As primeiras obras chegam em breve</h2>{{if .Staff}}<p><a class="button" href="/painel/">Cadastrar uma obra</a></p>{{end}}</div>{{end}}

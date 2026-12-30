@@ -546,6 +546,14 @@ func TestRequests(t *testing.T) {
 	s.get("", "/entrar", 503) // Tifaages fora do ar
 	s.get("", "/entrar/retorno?code=x&state=", 400)
 	s.get("", "/listas/nao-e-uuid", 404)
+	var app struct{ Icons []struct{ Src string } }
+	if err := json.Unmarshal([]byte(s.get("", "/app.webmanifest", 200)), &app); err != nil || len(app.Icons) != 3 {
+		t.Fatal("manifesto:", err, app)
+	}
+	for _, icon := range app.Icons {
+		s.get("", icon.Src, 200)
+	}
+	s.get("", "/instalar", 200)
 	s.get("", "/catalogo?q=%00%ff", 200)
 	w = httptest.NewRecorder()
 	s.h.ServeHTTP(w, httptest.NewRequest("GET", "http://www.site.test/catalogo?q=a%20b", nil))
