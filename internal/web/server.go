@@ -134,6 +134,7 @@ func (s *Server) Handler() http.Handler {
 		"POST /conta":                      s.signedIn(s.saveAccount),
 		"POST /conta/apagar":               s.signedIn(s.deleteAccount),
 		"POST /progresso":                  s.progress,
+		"POST /leitura":                    s.countRead,
 		"POST /biblioteca/{work}":          s.signedIn(s.setLibrary),
 		"POST /comentarios/{chapter}":      s.signedIn(s.addComment),
 		"POST /comentario/{id}/{do}":       s.signedIn(s.commentAction),

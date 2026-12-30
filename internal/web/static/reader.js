@@ -20,11 +20,33 @@ const save = () => {
 };
 const mark = (n) => {
   current = n;
+  if (n === pages.length) finished = true;
   count.textContent = `${n} de ${pages.length}`;
   meter.style.transform = `scaleX(${n / pages.length})`;
   clearTimeout(timer);
   timer = setTimeout(save, n === pages.length ? 0 : 1500);
 };
+// Leituras do site, sem dizer quem leu: 10 segundos com o capítulo na tela contam uma leitura, e a última página,
+// uma leitura completa. O navegador guarda o que já contou hoje, para não repetir.
+let seconds = 0;
+let finished = false;
+let counted = 0; // 1: leitura, 2: leitura completa
+const tally = () => {
+  const goal = seconds < 10 ? 0 : finished ? 2 : 1;
+  if (counted >= goal) return;
+  const day = new Date().toDateString();
+  let today = {};
+  try { today = JSON.parse(store.get("contadas")) ?? {}; } catch {}
+  if (today.day !== day) today = { day };
+  for (counted = Math.max(counted, today[chapter] ?? 0); counted < goal; counted++) {
+    fetch("/leitura", { method: "POST", keepalive: true, body: new URLSearchParams({ capitulo: chapter, fim: counted }) }).catch(() => {});
+  }
+  store.set("contadas", JSON.stringify({ ...today, [chapter]: counted }));
+};
+if (!location.hash) { // quem veio por um link de comentário não está lendo
+  setInterval(() => { if (!document.hidden) { seconds++; tally(); } }, 1000);
+  addEventListener("pagehide", tally);
+}
 document.addEventListener("visibilitychange", () => document.hidden && save());
 addEventListener("pagehide", save);
 

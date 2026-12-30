@@ -143,3 +143,12 @@ func (s *Store) ForgetHistory(ctx context.Context, userID, chapterID string) err
 	_, err := s.pool.Exec(ctx, `DELETE FROM reads WHERE user_id = $1 AND ($2 = '' OR chapter_id = nullif($2, '')::uuid)`, userID, chapterID)
 	return clean(err)
 }
+
+const today = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`
+
+// CountRead soma uma leitura do capítulo no dia de hoje; com finish, uma chegada à última página.
+func (s *Store) CountRead(ctx context.Context, chapterID string, finish bool) error {
+	return s.exec(ctx, `INSERT INTO chapter_reads (chapter_id, day, reads, finishes)
+		SELECT id, `+today+`, (NOT $2)::int, $2::int FROM public_chapters WHERE id = $1
+		ON CONFLICT (chapter_id, day) DO UPDATE SET reads = chapter_reads.reads + excluded.reads, finishes = chapter_reads.finishes + excluded.finishes`, chapterID, finish)
+}

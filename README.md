@@ -75,6 +75,8 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
 **Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
 
+**Contagem de leituras.** Vale para todos, com ou sem conta. O banco guarda só totais por capítulo e dia, sem IP nem código de visitante, e é o navegador que evita contar duas vezes no mesmo dia. Por isso o número é uma estimativa.
+
 **Tradução dos títulos e das sinopses (opcional).** Na importação, o título é traduzido e o original vira o primeiro dos outros títulos. O endereço da obra continua com o original. Muitas obras do MangaDex já têm sinopse em português. As outras são traduzidas pelo [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) do Cloudflare, na mesma conta do R2. A cota grátis, de 10 mil neurônios por dia, dá para centenas de obras. Passando dela, o plano grátis do Workers recusa até o dia seguinte; o plano pago cobra US$ 0,011 a cada mil neurônios.
 
 No painel do Cloudflare, abra **Workers AI**, **Use REST API**, **Create a Workers AI API Token**, e ponha o token no app como `CLOUDFLARE_AI_TOKEN`. Se as imagens não estiverem no R2, defina também `CLOUDFLARE_ACCOUNT_ID`.

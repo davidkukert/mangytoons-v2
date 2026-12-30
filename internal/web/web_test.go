@@ -349,6 +349,56 @@ func TestProgress(t *testing.T) {
 	}
 }
 
+func TestReads(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	var chapters []string
+	for i := range 5 {
+		chapters = append(chapters, s.chapter(s.work(fmt.Sprint("Obra ", i), nil), "1", 1, past()))
+	}
+	draft := s.chapter(s.work("Rascunho", nil), "1", 1, nil)
+	count := func(chapter, finish string, code int) {
+		t.Helper()
+		s.form("", "/leitura", code, "capitulo", chapter, "fim", finish)
+	}
+	for i, c := range chapters[:4] {
+		for range i + 1 {
+			count(c, "0", 204)
+		}
+	}
+	count(chapters[0], "1", 204)
+	count(draft, "0", 404)
+	count("nao-e-uuid", "0", 404)
+	if got := s.text(`SELECT reads || '/' || finishes FROM chapter_reads WHERE chapter_id = $1`, chapters[0]); got != "1/1" {
+		t.Error("leituras e completas:", got)
+	}
+	if strings.Contains(s.get("", "/", 200), `class="ranking"`) {
+		t.Error("o ranking apareceu com 4 obras")
+	}
+	count(chapters[4], "0", 204)
+	// Fora da semana, a leitura não conta.
+	if _, err := s.db.Exec(t.Context(), `INSERT INTO chapter_reads (chapter_id, day, reads) VALUES ($1, current_date - 9, 100)`, chapters[4]); err != nil {
+		t.Fatal(err)
+	}
+	order := func(page string) (out string) {
+		for _, part := range strings.Split(page, `href="/obras/obra-`)[1:] {
+			if !strings.HasPrefix(part[1:], "/") {
+				out += part[:1]
+			}
+		}
+		return out
+	}
+	home := s.get("", "/", 200)
+	_, ranking, _ := strings.Cut(home, `class="ranking"`)
+	ranking, _, _ = strings.Cut(ranking, "</ol>")
+	if got := order(ranking); got != "32140" && got != "32104" {
+		t.Error("ranking:", got)
+	}
+	if got := order(s.get("", "/catalogo?ordem=lidas", 200)); got[:3] != "321" || len(got) != 5 {
+		t.Error("catálogo:", got)
+	}
+}
+
 func TestHistory(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)

@@ -73,6 +73,11 @@ func Load(ctx context.Context, st *store.Store, files media.Storage) error {
 					return err
 				}
 			}
+			for range (i*5+3)%11 + 1 {
+				if err := st.CountRead(ctx, chapter, false); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil
