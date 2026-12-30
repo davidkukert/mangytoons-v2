@@ -11,6 +11,8 @@
 {{with .Image}}<meta property="og:image" content="{{absolute .}}">{{end}}
 <link rel="canonical" href="{{.URL}}">
 <link rel="icon" href="{{asset "favicon.svg"}}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{asset "icon-apple.png"}}">
+<link rel="manifest" href="/app.webmanifest">
 <meta name="theme-color" content="#111111">
 <link rel="preload" href="/static/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/barlow-titulo.woff2" as="font" type="font/woff2" crossorigin>
@@ -27,6 +29,7 @@
     <summary>{{if .User.Nick}}{{.User.Nick}}{{else}}Conta{{end}}</summary>
     <div>
       <a href="/conta">Sua conta</a>
+      <a href="/instalar" data-install data-browser>Instalar no celular</a>
       {{if .Staff}}<a href="/painel/">Painel</a>{{end}}
       <form method="post" action="/sair"><button>Sair</button></form>
     </div>

@@ -163,6 +163,13 @@ form.stack > .button { justify-self: start; }
 .forget svg { width: 18px; }
 .forget:hover { background: var(--raise); color: var(--text); }
 .forget-all { margin-top: 2.5rem; }
+/* Convite para instalar, só no celular. */
+.install { display: none; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .9rem; margin: 0 0 3rem; padding: .9rem; border-radius: 6px; background: var(--card); }
+.install p { margin: 0; color: var(--soft); font-size: .875rem; line-height: 1.35; }
+.install strong { display: block; color: var(--text); font-size: 1rem; }
+.steps { display: grid; gap: .75rem; margin: 0; padding-left: 1.4rem; }
+.steps ::marker { color: var(--accent); font-weight: 700; }
+
 /* As mais lidas: a posição invade a capa, como o número de um volume. */
 .ranking { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2.5rem 1rem; margin: 0; padding: .75rem 0 0; list-style: none; }
 .ranking a { position: relative; display: block; color: var(--text); text-decoration: none; }
@@ -304,6 +311,7 @@ progress::-moz-progress-bar { background: var(--accent); }
   .work .actions > .button:first-child { grid-column: 1 / -1; }
   .work .actions > a.button.quiet { grid-column: 1 / -1; }
   .work .menu > div { left: auto; }
+  .install:not([hidden]) { display: grid; }
   /* No celular, uma fila que corre para o lado. */
   .ranking { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(9.5rem, 40vw); margin: 0 -1rem; padding: 1.2rem 1rem .5rem; overflow-x: auto; scroll-padding-inline: 1rem; scroll-snap-type: x proximity; }
   .ranking li { scroll-snap-align: start; }

@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -127,24 +128,27 @@ func (s *Server) Handler() http.Handler {
 		"POST /historico/apagar":           s.signedIn(s.forgetHistory),
 		"POST /historico/{chapter}/apagar": s.signedIn(s.forgetHistory),
 		"GET /conta":                       s.signedIn(s.account),
-		"GET /entrar":                      s.login,
-		"GET " + auth.CallbackPath:         s.callback,
-		"POST /sair":                       s.logout,
-		"POST /adulto":                     s.adult,
-		"POST /conta":                      s.signedIn(s.saveAccount),
-		"POST /conta/apagar":               s.signedIn(s.deleteAccount),
-		"POST /progresso":                  s.progress,
-		"POST /leitura":                    s.countRead,
-		"POST /biblioteca/{work}":          s.signedIn(s.setLibrary),
-		"POST /comentarios/{chapter}":      s.signedIn(s.addComment),
-		"POST /comentario/{id}/{do}":       s.signedIn(s.commentAction),
-		"POST /listas":                     s.signedIn(s.saveList),
-		"POST /listas/{id}":                s.signedIn(s.saveList),
-		"POST /listas/{id}/{do}":           s.signedIn(s.listAction),
-		"POST /obra/{work}/listas":         s.signedIn(s.setLists),
-		"GET /painel/{path...}":            s.panel,
-		"GET /painel":                      func(v *visit) error { return v.redirect("/painel/") },
-		"/":                                func(*visit) error { return store.ErrNotFound },
+		"GET /instalar": func(v *visit) error {
+			return s.render(v, "install", view{Title: "Instalar no celular", Desc: "Como pôr o Mangytoons na tela inicial do celular."})
+		},
+		"GET /entrar":                 s.login,
+		"GET " + auth.CallbackPath:    s.callback,
+		"POST /sair":                  s.logout,
+		"POST /adulto":                s.adult,
+		"POST /conta":                 s.signedIn(s.saveAccount),
+		"POST /conta/apagar":          s.signedIn(s.deleteAccount),
+		"POST /progresso":             s.progress,
+		"POST /leitura":               s.countRead,
+		"POST /biblioteca/{work}":     s.signedIn(s.setLibrary),
+		"POST /comentarios/{chapter}": s.signedIn(s.addComment),
+		"POST /comentario/{id}/{do}":  s.signedIn(s.commentAction),
+		"POST /listas":                s.signedIn(s.saveList),
+		"POST /listas/{id}":           s.signedIn(s.saveList),
+		"POST /listas/{id}/{do}":      s.signedIn(s.listAction),
+		"POST /obra/{work}/listas":    s.signedIn(s.setLists),
+		"GET /painel/{path...}":       s.panel,
+		"GET /painel":                 func(v *visit) error { return v.redirect("/painel/") },
+		"/":                           func(*visit) error { return store.ErrNotFound },
 	} {
 		pages.Handle(pattern, s.page(h))
 	}
@@ -165,6 +169,7 @@ func (s *Server) Handler() http.Handler {
 		fmt.Fprintf(w, "User-agent: *\nDisallow: /painel\nDisallow: /entrar\nSitemap: %s/sitemap.xml\n", s.cfg.AppURL)
 	})
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
+	mux.HandleFunc("GET /app.webmanifest", s.manifest)
 	static, _ := fs.Sub(files, "static")
 	assets := http.StripPrefix("/static/", http.FileServerFS(static))
 	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
@@ -384,6 +389,23 @@ func (v *visit) can(permission string) bool {
 	return v.user != nil && slices.Contains(v.user.Permissions, permission)
 }
 
+// manifest permite instalar o site na tela inicial do celular.
+func (s *Server) manifest(w http.ResponseWriter, _ *http.Request) {
+	icon := func(name, size, purpose string) map[string]string {
+		return map[string]string{"src": s.asset(name), "sizes": size, "type": "image/png", "purpose": purpose}
+	}
+	w.Header().Set("Content-Type", "application/manifest+json")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	json.NewEncoder(w).Encode(map[string]any{
+		"id": "/", "start_url": "/", "scope": "/", "display": "standalone", "lang": "pt-BR",
+		"name": "Mangytoons", "short_name": "Mangytoons", "description": "Leia mangás, manhwas, manhuas e webtoons em português.",
+		"theme_color": "#111111", "background_color": "#111111",
+		"icons": []map[string]string{icon("icon-192.png", "192x192", "any"), icon("icon-512.png", "512x512", "any"), icon("icon-maskable.png", "512x512", "maskable")},
+	})
+}
+
+func (s *Server) asset(name string) string { return "/static/" + name + "?v=" + s.assets[name] }
+
 // Páginas
 
 type view struct {
@@ -437,7 +459,7 @@ func (s *Server) coverURL(base string, width int) string {
 
 func (s *Server) funcs() template.FuncMap {
 	return template.FuncMap{
-		"asset": func(name string) string { return "/static/" + name + "?v=" + s.assets[name] },
+		"asset": s.asset,
 		"media": s.mediaURL,
 		"cover": s.coverURL,
 		"absolute": func(u string) string {

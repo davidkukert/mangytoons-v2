@@ -24,3 +24,34 @@ if (form) {
   document.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => reply(b.dataset.reply, b.dataset.nick)));
   form.querySelector("[data-cancel]").addEventListener("click", () => reply("", ""));
 }
+
+// Instalar no celular: onde o navegador oferece, o botão instala na hora; nos outros, leva às instruções.
+let offer;
+const buttons = document.querySelectorAll("[data-install]");
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  offer = e;
+  buttons.forEach((b) => (b.hidden = false));
+});
+buttons.forEach((b) => b.addEventListener("click", (e) => {
+  if (!offer) return;
+  e.preventDefault();
+  offer.prompt();
+  offer = null; // só vale uma vez
+}));
+document.querySelector("[data-installed]")?.toggleAttribute("hidden", !installed);
+if (installed) document.querySelectorAll("a[data-browser]").forEach((b) => (b.hidden = true));
+
+const invite = document.querySelector(".install");
+if (invite) {
+  let refused = null;
+  try { refused = localStorage.getItem("sem-convite"); } catch {}
+  invite.hidden = installed || refused !== null;
+  const dismiss = () => {
+    invite.hidden = true;
+    try { localStorage.setItem("sem-convite", "1"); } catch {}
+  };
+  invite.querySelector("button").addEventListener("click", dismiss);
+  addEventListener("appinstalled", dismiss);
+}
