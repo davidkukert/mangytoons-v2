@@ -44,8 +44,13 @@ func (s *Server) home(v *visit) error {
 			return err
 		}
 	}
+	top, err := s.store.Works(ctx, store.Filter{ByReads: true, Read: true, Limit: 10})
+	if err != nil {
+		return err
+	}
+	top = top[:len(top)/5*5] // filas inteiras de 5; com menos obras, não há o que comparar
 	return s.render(v, "home", view{Desc: "Leia mangás, manhwas, manhuas e webtoons em português.",
-		Data: map[string]any{"Latest": latest, "Panels": panels, "Next": next, "Sizes": panelSizes, "Genres": genres, "Resumes": resumes}})
+		Data: map[string]any{"Latest": latest, "Panels": panels, "Next": next, "Sizes": panelSizes, "Genres": genres, "Resumes": resumes, "Top": top}})
 }
 
 // Largura de cada quadro do início, para o navegador escolher a cópia da capa.
@@ -58,7 +63,7 @@ func (s *Server) catalog(v *visit) error {
 	page, _ := strconv.Atoi(q.Get("p"))
 	page = min(max(page, 1), 1000)
 	f := store.Filter{Query: strings.ToValidUTF8(cut(q.Get("q"), 100), ""), Genre: q.Get("genero"), Kind: q.Get("tipo"), Status: q.Get("status"),
-		ByTitle: q.Get("ordem") == "titulo", Limit: perPage + 1, Offset: (page - 1) * perPage}
+		ByTitle: q.Get("ordem") == "titulo", ByReads: q.Get("ordem") == "lidas", Limit: perPage + 1, Offset: (page - 1) * perPage}
 	f.Query = strings.ReplaceAll(f.Query, "\x00", "")
 	for _, v := range []*string{&f.Genre, &f.Kind, &f.Status} {
 		if *v != store.Slug(*v) {
@@ -174,6 +179,15 @@ func (s *Server) progress(v *visit) error {
 		return nil
 	}
 	if err := s.store.SaveProgress(v.r.Context(), v.user.UserID, v.r.FormValue("capitulo"), min(max(page, 1), 100_000)); err != nil {
+		return err
+	}
+	v.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// countRead conta uma leitura de qualquer pessoa. O navegador dela decide quando, uma vez por dia em cada capítulo.
+func (s *Server) countRead(v *visit) error {
+	if err := s.store.CountRead(v.r.Context(), v.r.FormValue("capitulo"), v.r.FormValue("fim") == "1"); err != nil {
 		return err
 	}
 	v.WriteHeader(http.StatusNoContent)

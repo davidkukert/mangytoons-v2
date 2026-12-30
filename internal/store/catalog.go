@@ -46,6 +46,8 @@ const workFrom = `w.id::text, w.slug, w.title, w.alt_titles, w.synopsis, w.autho
 type Filter struct {
 	Query, Genre, Kind, Status string
 	ByTitle                    bool
+	ByReads                    bool   // da mais lida na semana à menos lida
+	Read                       bool   // só as lidas na semana
 	Drafts                     bool   // inclui obras não publicadas
 	Group                      string // slug: obras com capítulo publicado pelo grupo
 	Member                     string // id da pessoa: só obras dos grupos dela
@@ -56,16 +58,21 @@ func (s *Store) Works(ctx context.Context, f Filter) ([]Work, error) {
 	order := `n.latest_at DESC NULLS LAST, w.created_at DESC, w.id`
 	if f.ByTitle {
 		order = `lower(w.title), w.id`
+	} else if f.ByReads {
+		order = `v.week DESC, ` + order
 	}
 	like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(Fold(f.Query)) + "%"
 	return list[Work](ctx, s, `SELECT `+workFrom+`
+		CROSS JOIN LATERAL (SELECT coalesce(sum(r.reads), 0) AS week FROM chapter_reads r JOIN chapters c ON c.id = r.chapter_id
+			WHERE $10 AND c.work_id = w.id AND r.day > `+today+` - 7) v
 		WHERE (w.published OR $1) AND w.search_text LIKE $2
 		AND ($3 = '' OR EXISTS (SELECT 1 FROM work_genres WHERE work_id = w.id AND genre = $3))
 		AND ($4 = '' OR w.kind = $4) AND ($5 = '' OR w.status = $5)
 		AND ($6 = '' OR EXISTS (SELECT 1 FROM public_chapters c JOIN groups g ON g.id = c.group_id WHERE c.work_id = w.id AND g.slug = $6))
 		AND ($7 = '' OR EXISTS (SELECT 1 FROM group_works gw JOIN groups g ON g.id = gw.group_id AND g.active
 			JOIN group_members m ON m.group_id = g.id WHERE gw.work_id = w.id AND m.user_id = nullif($7, '')::uuid))
-		ORDER BY `+order+` LIMIT $8 OFFSET $9`, f.Drafts, like, f.Genre, f.Kind, f.Status, f.Group, f.Member, f.Limit, f.Offset)
+		AND (NOT $11 OR v.week > 0)
+		ORDER BY `+order+` LIMIT $8 OFFSET $9`, f.Drafts, like, f.Genre, f.Kind, f.Status, f.Group, f.Member, f.Limit, f.Offset, f.ByReads || f.Read, f.Read)
 }
 
 func (s *Store) WorkBySlug(ctx context.Context, slug string) (*Work, error) {

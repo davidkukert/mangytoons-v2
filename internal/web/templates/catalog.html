@@ -5,7 +5,7 @@
   <label>Gênero<select name="genero"><option value="">Todos</option>{{range .Data.Genres}}<option value="{{.Slug}}"{{if eq .Slug $.Data.F.Genre}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   <label>Tipo<select name="tipo"><option value="">Todos</option>{{range .Data.Kinds}}<option value="{{.}}"{{if eq . $.Data.F.Kind}} selected{{end}}>{{label .}}</option>{{end}}</select></label>
   <label>Situação<select name="status"><option value="">Todas</option>{{range .Data.Statuses}}<option value="{{.}}"{{if eq . $.Data.F.Status}} selected{{end}}>{{label .}}</option>{{end}}</select></label>
-  <label>Ordem<select name="ordem"><option value="">Mais recentes</option><option value="titulo"{{if .Data.F.ByTitle}} selected{{end}}>Título</option></select></label>
+  <label>Ordem<select name="ordem"><option value="">Mais recentes</option><option value="lidas"{{if .Data.F.ByReads}} selected{{end}}>Mais lidas da semana</option><option value="titulo"{{if .Data.F.ByTitle}} selected{{end}}>Título</option></select></label>
   <button class="button">Filtrar</button>
 </form>
 {{if .Data.Works}}{{template "grid" .Data.Works}}

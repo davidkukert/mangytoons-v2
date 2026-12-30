@@ -8,6 +8,10 @@
 </a></li>{{end}}
 </ul>
 {{with .Data.Resumes}}<section><h2 data-jp="続きを読む">Continue lendo</h2>{{template "resumes" .}}</section>{{end}}
+{{with .Data.Top}}<section><div class="row"><h2 data-jp="週間">Mais lidas da semana</h2><a href="/catalogo?ordem=lidas">Ver todas</a></div>
+<ol class="ranking">{{range $i, $w := .}}
+<li><a href="/obras/{{.Slug}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "(max-width: 860px) 40vw, 230px" "lazy" true)}}<b aria-hidden="true">{{add $i 1}}</b><strong>{{.Title}}</strong></a></li>{{end}}
+</ol></section>{{end}}
 <section><div class="row"><h2 data-jp="更新">Atualizações</h2><a href="/catalogo">Ver catálogo</a></div>{{template "updates" .Data.Latest}}</section>
 {{with .Data.Genres}}<section><h2 data-jp="ジャンル">Gêneros</h2><p class="genres">{{range .}}<a href="/catalogo?genero={{.Slug}}">{{.Name}}</a> {{end}}</p></section>{{end}}
 {{else}}<div class="empty"><h2 data-jp="近日公開">As primeiras obras chegam em breve</h2>{{if .Staff}}<p><a class="button" href="/painel/">Cadastrar uma obra</a></p>{{end}}</div>{{end}}
