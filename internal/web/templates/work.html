@@ -5,14 +5,15 @@
       {{if .Data.Resume}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Resume.Number}}{{if gt .Data.Resume.Page 1}}?p={{.Data.Resume.Page}}{{end}}">Continuar no capítulo {{.Data.Resume.Number}}</a>
       {{else if .Data.First}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.First}}">{{if .Data.Started}}Ler de novo{{else}}Começar a ler{{end}}</a>{{end}}
       {{if .User}}
-      <form method="post" action="/biblioteca/{{$w.ID}}"><input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="salvar" value="{{if .Data.Saved}}0{{else}}1{{end}}"><button class="button quiet">{{if .Data.Saved}}Tirar da biblioteca{{else}}Salvar na biblioteca{{end}}</button></form>
+      <form method="post" action="/biblioteca/{{$w.ID}}"><input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="salvar" value="{{if .Data.Following}}0{{else}}1{{end}}"><button class="button quiet">{{if .Data.Following}}Deixar de seguir{{else}}Seguir{{end}}</button></form>
       <details class="menu lists-menu"><summary class="button quiet">Listas</summary><div>
         {{if .Data.Lists}}<form method="post" action="/obra/{{$w.ID}}/listas"><input type="hidden" name="volta" value="{{.Path}}">
           {{range .Data.Lists}}<label class="check"><input type="checkbox" name="lista" value="{{.ID}}"{{if .Has}} checked{{end}}>{{.Title}}</label>{{end}}
           <button class="button small">Salvar</button></form>{{else}}<p>Você ainda não tem listas.</p>{{end}}
         <a href="/listas#nova">Criar uma lista</a></div></details>
-      {{else}}<a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para salvar</a>{{end}}
+      {{else}}<a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para seguir</a>{{end}}
     </div>
+    {{if .Data.Following}}<form class="mute" method="post" action="/biblioteca/{{$w.ID}}/avisos"><input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="ligar" value="{{if .Data.Muted}}1{{else}}0{{end}}"><p>{{template "icon" "bell"}}{{if .Data.Muted}}Avisos desligados{{else}}Você recebe os avisos{{end}}</p><button class="link">{{if .Data.Muted}}Ligar{{else}}Desligar{{end}}</button></form>{{end}}
 </aside>
 <div class="about">
   <p class="facts"><span>{{label $w.Kind}}</span><span>{{label $w.Status}}</span>{{if $w.Adult}}<span>18+</span>{{end}}</p>

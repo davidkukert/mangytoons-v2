@@ -168,7 +168,7 @@ func (s *Store) Comments(ctx context.Context, chapterID string) ([]Comment, erro
 }
 
 // AddComment recusa com ErrConflict quem passou de 5 comentários no último minuto. Uma resposta a outra
-// resposta entra na mesma conversa.
+// resposta entra na mesma conversa, e quem a escreveu recebe o aviso.
 func (s *Store) AddComment(ctx context.Context, userID, chapterID, parentID, body string, spoiler bool) (id string, err error) {
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
@@ -181,8 +181,8 @@ func (s *Store) AddComment(ctx context.Context, userID, chapterID, parentID, bod
 		if recent >= 5 {
 			return ErrConflict
 		}
-		return tx.QueryRow(ctx, `INSERT INTO comments (chapter_id, parent_id, user_id, body, spoiler)
-			SELECT c.id, coalesce(p.parent_id, p.id), $1, $4, $5 FROM public_chapters c LEFT JOIN comments p ON p.id = nullif($3, '')::uuid AND p.chapter_id = c.id
+		return tx.QueryRow(ctx, `INSERT INTO comments (chapter_id, parent_id, reply_to, user_id, body, spoiler)
+			SELECT c.id, coalesce(p.parent_id, p.id), p.user_id, $1, $4, $5 FROM public_chapters c LEFT JOIN comments p ON p.id = nullif($3, '')::uuid AND p.chapter_id = c.id
 			WHERE c.id = $2 AND ($3 = '' OR p.id IS NOT NULL) RETURNING id::text`, userID, chapterID, parentID, body, spoiler).Scan(&id)
 	})
 	return id, clean(err)

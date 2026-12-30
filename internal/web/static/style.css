@@ -163,6 +163,20 @@ form.stack > .button { justify-self: start; }
 .forget svg { width: 18px; }
 .forget:hover { background: var(--raise); color: var(--text); }
 .forget-all { margin-top: 2.5rem; }
+/* Avisos: o sino no alto e a lista, com as novidades marcadas. */
+.bell { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 4px; color: var(--text); }
+.bell:hover { background: var(--card); }
+.bell[aria-current] { color: var(--accent); }
+.bell b { position: absolute; top: .1rem; right: 0; min-width: 1.25rem; padding: 0 .3rem; border-radius: 1rem; background: var(--accent); color: var(--on-accent); font-size: .75rem; line-height: 1.25rem; text-align: center; }
+.notices { grid-template-columns: minmax(0, 48rem); }
+.notices small { display: block; margin-top: .2rem; overflow-wrap: anywhere; }
+.notices time { color: var(--soft); font-size: .8125rem; white-space: nowrap; }
+.notices .new time { color: var(--accent); font-weight: 700; }
+.notices .new time::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .45rem; border-radius: 50%; background: currentColor; }
+.mute { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .75rem; font-size: .9375rem; }
+.mute p { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--soft); }
+.mute svg { width: 20px; }
+
 /* Convite para instalar, só no celular. */
 .install { display: none; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .9rem; margin: 0 0 3rem; padding: .9rem; border-radius: 6px; background: var(--card); }
 .install p { margin: 0; color: var(--soft); font-size: .875rem; line-height: 1.35; }
@@ -312,6 +326,7 @@ progress::-moz-progress-bar { background: var(--accent); }
   .work .actions > a.button.quiet { grid-column: 1 / -1; }
   .work .menu > div { left: auto; }
   .install:not([hidden]) { display: grid; }
+  .mute { padding: 0 1rem; }
   /* No celular, uma fila que corre para o lado. */
   .ranking { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(9.5rem, 40vw); margin: 0 -1rem; padding: 1.2rem 1rem .5rem; overflow-x: auto; scroll-padding-inline: 1rem; scroll-snap-type: x proximity; }
   .ranking li { scroll-snap-align: start; }
