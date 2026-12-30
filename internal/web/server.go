@@ -152,6 +152,7 @@ func (s *Server) Handler() http.Handler {
 		"POST /listas":                   s.signedIn(s.saveList),
 		"POST /listas/{id}":              s.signedIn(s.saveList),
 		"POST /listas/{id}/{do}":         s.signedIn(s.listAction),
+		"POST /obra/{work}/nota":         s.signedIn(s.rate),
 		"POST /obra/{work}/listas":       s.signedIn(s.setLists),
 		"GET /painel/{path...}":          s.panel,
 		"GET /painel":                    func(v *visit) error { return v.redirect("/painel/") },

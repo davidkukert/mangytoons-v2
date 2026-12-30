@@ -64,7 +64,7 @@ func (s *Server) catalog(v *visit) error {
 	page, _ := strconv.Atoi(q.Get("p"))
 	page = min(max(page, 1), 1000)
 	f := store.Filter{Query: strings.ToValidUTF8(cut(q.Get("q"), 100), ""), Genre: q.Get("genero"), Kind: q.Get("tipo"), Status: q.Get("status"),
-		ByTitle: q.Get("ordem") == "titulo", ByReads: q.Get("ordem") == "lidas", Limit: perPage + 1, Offset: (page - 1) * perPage}
+		ByTitle: q.Get("ordem") == "titulo", ByReads: q.Get("ordem") == "lidas", ByRating: q.Get("ordem") == "notas", Limit: perPage + 1, Offset: (page - 1) * perPage}
 	f.Query = strings.ReplaceAll(f.Query, "\x00", "")
 	for _, v := range []*string{&f.Genre, &f.Kind, &f.Status} {
 		if *v != store.Slug(*v) {
@@ -114,6 +114,9 @@ func (s *Server) work(v *visit) error {
 			return err
 		}
 		if data["Following"], data["Muted"], err = s.store.Following(ctx, v.user.UserID, w.ID); err != nil {
+			return err
+		}
+		if data["Stars"], data["CanRate"], err = s.store.Rated(ctx, v.user.UserID, w.ID); err != nil {
 			return err
 		}
 		if data["Lists"], err = s.store.ListsOf(ctx, v.user.UserID, w.ID); err != nil {
@@ -244,6 +247,27 @@ func (s *Server) setLibrary(v *visit) error {
 // muteWork liga ou desliga os avisos de uma obra que a pessoa segue.
 func (s *Server) muteWork(v *visit) error {
 	if err := s.store.MuteWork(v.r.Context(), v.user.UserID, v.r.PathValue("work"), v.r.FormValue("ligar") != "1"); err != nil {
+		return err
+	}
+	return v.back()
+}
+
+// rate grava a nota da pessoa na obra; zero tira a nota.
+func (s *Server) rate(v *visit) error {
+	ctx, work := v.r.Context(), v.r.PathValue("work")
+	stars, err := strconv.Atoi(v.r.FormValue("nota"))
+	if err != nil || stars < 0 || stars > 5 {
+		return problem{http.StatusBadRequest, "A nota vai de 1 a 5."}
+	}
+	if stars == 0 {
+		err = s.store.Unrate(ctx, v.user.UserID, work)
+	} else {
+		err = s.store.Rate(ctx, v.user.UserID, work, stars)
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return problem{http.StatusForbidden, "Leia um capítulo da obra antes de dar a nota."}
+	}
+	if err != nil {
 		return err
 	}
 	return v.back()

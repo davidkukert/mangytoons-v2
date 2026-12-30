@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -34,19 +35,23 @@ type Work struct {
 	Chapters  int        `json:"chapters"`               // publicados
 	Latest    *string    `json:"latest"`                 // número do último publicado
 	LatestAt  *time.Time `json:"latestAt"`
+	Rating    float64    `json:"-"` // média; para mostrar, use Average
+	Ratings   int        `json:"-"`
 }
 
 const workFrom = `w.id::text, w.slug, w.title, w.alt_titles, w.synopsis, w.author, w.artist, w.kind, w.status, w.direction, w.adult, w.published, w.cover, w.mangadex,
 	ARRAY(SELECT g.name FROM work_genres wg JOIN genres g ON g.slug = wg.genre WHERE wg.work_id = w.id ORDER BY g.name) AS genres,
-	n.chapters, l.latest, n.latest_at
+	n.chapters, l.latest, n.latest_at, s.rating, s.ratings
 	FROM works w
 	CROSS JOIN LATERAL (SELECT count(*)::int AS chapters, max(published_at) AS latest_at FROM public_chapters WHERE work_id = w.id) n
+	CROSS JOIN LATERAL (SELECT coalesce(avg(stars), 0)::float8 AS rating, count(*)::int AS ratings FROM ratings WHERE work_id = w.id) s
 	LEFT JOIN LATERAL (SELECT trim_scale(number)::text AS latest FROM public_chapters WHERE work_id = w.id ORDER BY number DESC LIMIT 1) l ON true `
 
 type Filter struct {
 	Query, Genre, Kind, Status string
 	ByTitle                    bool
 	ByReads                    bool   // da mais lida na semana à menos lida
+	ByRating                   bool   // da melhor avaliada à pior
 	Read                       bool   // só as lidas na semana
 	Drafts                     bool   // inclui obras não publicadas
 	Group                      string // slug: obras com capítulo publicado pelo grupo
@@ -60,6 +65,10 @@ func (s *Store) Works(ctx context.Context, f Filter) ([]Work, error) {
 		order = `lower(w.title), w.id`
 	} else if f.ByReads {
 		order = `v.week DESC, ` + order
+	} else if f.ByRating {
+		// Cada obra começa com 10 notas na média do site: poucas notas altas não passam na frente de muitas.
+		order = fmt.Sprintf(`s.ratings >= %d DESC, CASE WHEN s.ratings >= %[1]d
+			THEN (s.rating * s.ratings + 10 * (SELECT avg(stars) FROM ratings)) / (s.ratings + 10) END DESC NULLS LAST, `, minRatings) + order
 	}
 	like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(Fold(f.Query)) + "%"
 	return list[Work](ctx, s, `SELECT `+workFrom+`
