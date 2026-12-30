@@ -6,6 +6,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 
 - **Leitura** em rolagem ou página a página, no sentido de cada obra, com início, catálogo, busca e filtros.
 - **Biblioteca, progresso e histórico:** a pessoa volta na página em que parou ou segue para o próximo capítulo, e vê tudo o que já abriu.
+- **Avisos** de capítulo novo e de resposta, no site e no celular.
 - **Comentários** por capítulo, com respostas, aviso de spoiler e denúncia.
 - **Listas** de obras, privadas ou públicas.
 - **Grupos** de tradução, com página própria. A equipe publica capítulos nas obras liberadas para ela.
@@ -76,6 +77,8 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 **Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
 
 **Contagem de leituras.** Vale para todos, com ou sem conta. O banco guarda só totais por capítulo e dia, sem IP nem código de visitante, e é o navegador que evita contar duas vezes no mesmo dia. Por isso o número é uma estimativa.
+
+**Avisos no celular.** Usam o serviço de push de cada navegador, sem cadastro nem custo. A chave que identifica o site é criada na primeira vez e fica no banco: se ela se perder, todos precisam ligar os avisos de novo. O servidor precisa de saída para `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` e `*.notify.windows.com`.
 
 **Tradução dos títulos e das sinopses (opcional).** Na importação, o título é traduzido e o original vira o primeiro dos outros títulos. O endereço da obra continua com o original. Muitas obras do MangaDex já têm sinopse em português. As outras são traduzidas pelo [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) do Cloudflare, na mesma conta do R2. A cota grátis, de 10 mil neurônios por dia, dá para centenas de obras. Passando dela, o plano grátis do Workers recusa até o dia seguinte; o plano pago cobra US$ 0,011 a cada mil neurônios.
 

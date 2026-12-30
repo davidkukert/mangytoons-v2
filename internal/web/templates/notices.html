@@ -1,8 +1,14 @@
 {{define "main"}}<div class="wrap"><h1 data-jp="お知らせ">Avisos</h1>
-{{if .Data}}<ul class="updates notices">{{range $i, $n := .Data}}
+<section class="phone" data-key="{{.Data.Key}}"{{if .Data.Device.ID}} data-on="1"{{end}} hidden>
+<div><strong>Avisos neste aparelho</strong><p data-text>Eles chegam mesmo com o site fechado.</p></div>
+<button class="button small" type="button" data-start hidden>Receber avisos</button>
+<form hidden><label class="check"><input type="checkbox" name="capitulos" value="1"{{if .Data.Device.Chapters}} checked{{end}}>Capítulos novos</label><label class="check"><input type="checkbox" name="respostas" value="1"{{if .Data.Device.Replies}} checked{{end}}>Respostas</label><button class="link" type="button" data-stop>Desligar</button></form>
+</section>
+{{if .Data.Notices}}<ul class="updates notices">{{range $i, $n := .Data.Notices}}
 <li{{if .New}} class="new"{{end}}><a class="what" href="/obras/{{.Slug}}/{{.Number}}{{with .Comment}}#c-{{.}}{{end}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "64px" "lazy" (gt $i 7))}}<span>
 {{- if .Chapters}}<strong>{{.Title}}</strong><small>{{if eq .Chapters 1}}Capítulo {{.First}}{{else if eq .Chapters 2}}Capítulos {{.First}} e {{.Last}}{{else}}{{.Chapters}} capítulos novos, do {{.First}} ao {{.Last}}{{end}}</small>
 {{- else}}<strong>{{if .Nick}}{{.Nick}}{{else}}Alguém{{end}} respondeu você</strong><small>{{if .Spoiler}}A resposta contém spoiler.{{else}}{{cut .Body 120}}{{end}}</small><small>{{.Title}}, capítulo {{.Number}}</small>{{end -}}
 </span></a><time datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{if .New}}<span class="sr">Novo, </span>{{end}}{{ago .At}}</time></li>{{end}}
 </ul>{{else}}<div class="empty"><p>Siga uma obra para saber aqui quando sair um capítulo novo. As respostas aos seus comentários também aparecem nesta página.</p><p><a class="button" href="/catalogo">Ver catálogo</a></p></div>{{end}}
-</div>{{end}}
+</div>
+<script src="{{asset "push.js"}}" defer></script>{{end}}
