@@ -74,7 +74,7 @@ textarea { resize: vertical; }
 input[type=checkbox] { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: .6rem; padding: .3rem 0; }
 form.stack { display: grid; gap: 1.25rem; }
-form.stack > label:not(.field) > :is(input:not([type=checkbox]), textarea) { display: block; margin-top: .4rem; }
+form.stack > label:not(.field) > :is(input:not([type=checkbox]), select, textarea) { display: block; margin-top: .4rem; }
 form.stack > p { margin: 0; }
 form.stack > .button { justify-self: start; }
 .box { margin-top: 1.25rem; padding: 1.1rem 1.25rem; border-radius: 6px; background: var(--card); }
@@ -163,6 +163,12 @@ form.stack > .button { justify-self: start; }
 .forget svg { width: 18px; }
 .forget:hover { background: var(--raise); color: var(--text); }
 .forget-all { margin-top: 2.5rem; }
+/* Janelas, no leitor e no painel. */
+dialog { width: min(30rem, calc(100vw - 2rem)); padding: 1.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+dialog::backdrop { background: #000a; }
+dialog h2 { margin: 0; }
+dialog :is(select, input:not([type=checkbox]), textarea) { background: var(--bg); }
+
 /* Avisos: o sino no alto e a lista, com as novidades marcadas. */
 .bell { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 4px; color: var(--text); }
 .bell:hover { background: var(--card); }

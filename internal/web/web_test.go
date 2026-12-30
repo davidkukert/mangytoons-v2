@@ -468,6 +468,66 @@ func TestNotices(t *testing.T) {
 	}
 }
 
+func TestIssues(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("mod", permModerate)
+	s.login("ana")
+	s.login("tradutor")
+	group := s.api("editor", "POST", "/grupos", map[string]any{"name": "Lua", "active": true}, 200)["id"].(string)
+	s.api("editor", "POST", "/grupos/"+group+"/pessoas", map[string]any{"email": "tradutor@x.test"}, 200)
+	w := s.work("Obra", map[string]any{"allowed": []string{group}})
+	mine, other, draft := s.chapter(w, "1", 2, past()), s.chapter(w, "2", 1, past()), s.chapter(w, "3", 1, nil)
+	s.api("editor", "PATCH", "/obras/"+w+"/capitulos", map[string]any{"ids": []string{mine}, "groupId": group}, 200)
+	list := func(who string) (out []map[string]any) {
+		t.Helper()
+		body := s.do(who, "GET", "/api/painel/erros", nil, "").Body.Bytes()
+		if err := json.Unmarshal(body, &out); err != nil {
+			t.Fatal(who, string(body))
+		}
+		return out
+	}
+
+	s.form("", "/erro/"+mine, 303, "tipo", "ordem")
+	s.form("ana", "/erro/"+mine, 400, "tipo", "invento")
+	s.form("ana", "/erro/"+mine, 400, "tipo", "outro")
+	s.form("ana", "/erro/"+draft, 404, "tipo", "ordem")
+	s.form("ana", "/erro/"+other, 204, "tipo", "outro", "detalhe", "balão <b>cortado</b>")
+	s.form("ana", "/erro/"+mine, 204, "tipo", "faltando", "pagina", "2")
+	s.form("ana", "/erro/"+mine, 204, "tipo", "ordem", "pagina", "-1")
+	if got := list("editor"); len(got) != 3 || got[0]["number"] != "2" || got[1]["page"] != 2.0 || got[2]["page"] != nil {
+		t.Error("editor:", got)
+	}
+	if n := s.api("editor", "GET", "/eu", nil, 200)["issues"]; n != 2.0 {
+		t.Error("capítulos com erro:", n)
+	}
+	seen := list("tradutor")
+	if len(seen) != 2 || seen[0]["chapterId"] != mine {
+		t.Error("grupo:", seen)
+	}
+	if got := list("mod"); len(got) != 0 {
+		t.Error("moderação:", got)
+	}
+
+	s.api("tradutor", "POST", "/capitulos/"+other+"/erros/resolver", []any{list("editor")[0]["id"]}, 403)
+	s.api("ana", "POST", "/capitulos/"+mine+"/erros/resolver", []any{seen[0]["id"]}, 404)
+	s.form("ana", "/erro/"+mine, 204, "tipo", "imagem") // chega depois de a equipe abrir a lista
+	s.api("tradutor", "POST", "/capitulos/"+mine+"/erros/resolver", []any{seen[0]["id"], seen[1]["id"]}, 200)
+	if got := list("tradutor"); len(got) != 1 || got[0]["kind"] != "imagem" {
+		t.Error("depois de resolver:", got)
+	}
+	for range 6 {
+		s.form("ana", "/erro/"+mine, 204, "tipo", "ordem")
+	}
+	if n := s.text(`SELECT count(*)::text FROM chapter_issues`); n != "8" {
+		t.Error(n)
+	}
+	for range 2 {
+		s.form("ana", "/erro/"+mine, 204, "tipo", "ordem")
+	}
+	s.form("ana", "/erro/"+mine, 429, "tipo", "ordem")
+}
+
 func TestHistory(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)

@@ -70,10 +70,11 @@ blockquote { margin: .6rem 0 .9rem; padding: .85rem 1.1rem; border-radius: 4px; 
 .items.picks li > :last-child { flex: 1; min-width: 0; }
 .items.picks li > .pick { flex: none; align-self: stretch; width: 3rem; padding-left: .9rem; user-select: none; }
 label.pick { cursor: pointer; }
-dialog { width: min(30rem, calc(100vw - 2rem)); padding: 1.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
-dialog::backdrop { background: #000a; }
-dialog h2 { margin: 0; }
-dialog :is(select, input) { background: var(--bg); }
+.issues { display: grid; gap: .5rem; margin: .75rem 0 1rem; padding: 0; list-style: none; }
+.issues li { padding: 0; border: 0; }
+.issues blockquote { margin-bottom: 0; }
+.badge { position: absolute; top: .35rem; left: 55%; min-width: 1.25rem; padding: 0 .3rem; border-radius: 1rem; background: var(--accent); color: var(--on-accent); font-size: .75rem; line-height: 1.25rem; text-align: center; }
+.rail a { position: relative; }
 @media (max-width: 480px) {
   .pickbar > span { order: 3; flex-basis: 100%; }
   .pickbar .button { margin-left: auto; }

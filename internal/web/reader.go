@@ -366,6 +366,34 @@ func (s *Server) commentAction(v *visit) error {
 	return v.redirect(local(v.r.FormValue("volta")) + "#comentarios")
 }
 
+// addIssue recebe o aviso de erro do leitor, enviado sem sair da página.
+func (s *Server) addIssue(v *visit) error {
+	note, err := v.text("detalhe", "O detalhe", 300)
+	if err != nil {
+		return err
+	}
+	kind := v.r.FormValue("tipo")
+	if !slices.Contains([]string{"faltando", "ordem", "imagem", "trocado", "outro"}, kind) {
+		return problem{http.StatusBadRequest, "Escolha o que está errado."}
+	}
+	if kind == "outro" && note == "" {
+		return problem{http.StatusBadRequest, "Conte o que está errado."}
+	}
+	var page *int
+	if n, err := strconv.Atoi(v.r.FormValue("pagina")); err == nil && n >= 1 && n <= 1000 {
+		page = &n
+	}
+	err = s.store.AddIssue(v.r.Context(), v.user.UserID, v.r.PathValue("chapter"), kind, page, note)
+	if errors.Is(err, store.ErrConflict) {
+		return problem{http.StatusTooManyRequests, "Você enviou muitos avisos na última hora. Tente de novo mais tarde."}
+	}
+	if err != nil {
+		return err
+	}
+	v.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 // Listas
 
 func (s *Server) lists(v *visit) error {
