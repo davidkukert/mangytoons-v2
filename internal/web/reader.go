@@ -104,7 +104,11 @@ func (s *Server) work(v *visit) error {
 	if err != nil {
 		return err
 	}
-	data := map[string]any{"Work": w, "Chapters": chapters}
+	similar, err := s.store.Similar(ctx, w, v.userID())
+	if err != nil {
+		return err
+	}
+	data := map[string]any{"Work": w, "Chapters": chapters, "Similar": similar}
 	if len(chapters) > 0 {
 		data["First"] = chapters[len(chapters)-1].Number
 	}
@@ -163,6 +167,8 @@ func (s *Server) chapter(v *visit) error {
 		"Comments": comments, "Total": total, "Moderator": v.can(permModerate)}
 	if at > 0 {
 		data["Next"] = chapters[at-1].Number
+	} else if data["Similar"], err = s.store.Similar(ctx, w, v.userID()); err != nil { // acabou: o que ler agora
+		return err
 	}
 	if at+1 < len(chapters) {
 		data["Prev"] = chapters[at+1].Number
