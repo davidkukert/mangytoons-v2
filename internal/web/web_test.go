@@ -695,6 +695,75 @@ func TestSimilar(t *testing.T) {
 	check("", "/obras/base/1", "") // ainda há o próximo capítulo
 }
 
+func TestStats(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("mod", permModerate)
+	s.login("tradutor")
+	group := s.api("editor", "POST", "/grupos", map[string]any{"name": "Lua", "active": true}, 200)["id"].(string)
+	s.api("editor", "POST", "/grupos/"+group+"/pessoas", map[string]any{"email": "tradutor@x.test"}, 200)
+	w := s.work("Obra", map[string]any{"allowed": []string{group}})
+	other := s.work("Outra", nil)
+	one, two, three, foreign := s.chapter(w, "1", 3, past()), s.chapter(w, "2", 3, past()), s.chapter(w, "3", 3, past()), s.chapter(other, "1", 1, past())
+	s.api("editor", "PATCH", "/obras/"+w+"/capitulos", map[string]any{"ids": []string{two, three}, "groupId": group}, 200)
+	add := func(chapter string, ago, reads, finishes int) {
+		t.Helper()
+		if _, err := s.db.Exec(t.Context(), `INSERT INTO chapter_reads VALUES ($1, (now() AT TIME ZONE 'America/Sao_Paulo')::date - $2::int, $3, $4)`, chapter, ago, reads, finishes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(one, 0, 10, 8)
+	add(one, 6, 5, 4)
+	add(one, 7, 9, 9) // fora dos 7 dias, dentro dos 7 anteriores
+	add(two, 1, 6, 3)
+	add(foreign, 2, 40, 20)
+	stats := func(who, path string) string {
+		t.Helper()
+		out, _ := json.Marshal(s.api(who, "GET", path, nil, 200))
+		return string(out)
+	}
+	has := func(got string, parts ...string) {
+		t.Helper()
+		for _, part := range parts {
+			if !strings.Contains(got, part) {
+				t.Errorf("falta %s em %s", part, got)
+			}
+		}
+	}
+	all := stats("editor", "/estatisticas?dias=7")
+	has(all, `"before":9`, `"finishes":15,"id":"`+w+`","reads":21,`, `"finishes":20,"id":"`+other+`","reads":40,`)
+	if strings.Index(all, other) > strings.Index(all, w) || strings.Count(all, `"day":`) != 7 {
+		t.Error("ordem ou dias:", all)
+	}
+	has(stats("editor", "/estatisticas?dias=30"), `"before":0`, `"reads":30,`)
+	// O grupo vê só os capítulos dele, sem o total do capítulo de outro.
+	mine := stats("tradutor", "/estatisticas?dias=7")
+	has(mine, `"before":0`, `"reads":6,`)
+	if strings.Contains(mine, other) {
+		t.Error("obra de fora do grupo:", mine)
+	}
+
+	for i, page := range []int{2, 2, 2, 1, 3} { // a página 3 é a última: terminou
+		who := fmt.Sprint("p", i)
+		s.login(who)
+		s.form(who, "/progresso", 204, "capitulo", two, "pagina", fmt.Sprint(page))
+	}
+	path := "/estatisticas/" + w + "?dias=7"
+	has(stats("editor", path), `"stopped":0`) // ainda podem voltar
+	if _, err := s.db.Exec(t.Context(), `UPDATE reads SET read_at = now() - interval '2 days'`); err != nil {
+		t.Fatal(err)
+	}
+	has(stats("editor", path), `"number":"2","page":2,"previous":15,"reads":6,"stopped":4,"there":3`, `"number":"3","page":null,"previous":6,"reads":0`)
+	mine = stats("tradutor", path)
+	has(mine, `"number":"2","page":2,"previous":null,"reads":6`, `"number":"3","page":null,"previous":6`)
+	if strings.Contains(mine, `"number":"1"`) {
+		t.Error("capítulo de fora do grupo:", mine)
+	}
+	s.api("tradutor", "GET", "/estatisticas/"+other+"?dias=7", nil, 404)
+	s.api("editor", "GET", "/estatisticas?dias=8", nil, 400)
+	has(stats("mod", "/estatisticas?dias=7"), `"works":[]`)
+}
+
 func TestIssues(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)
