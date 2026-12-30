@@ -38,10 +38,11 @@ func (s *Store) AddIssue(ctx context.Context, userID, chapterID, kind string, pa
 	}))
 }
 
-// Com $1 vazio, os erros de todos os capítulos; com uma pessoa, só os dos grupos dela, nas obras em que eles podem publicar.
-const issuesFrom = ` FROM chapter_issues i JOIN chapters c ON c.id = i.chapter_id JOIN works w ON w.id = c.work_id
-	WHERE $1 = '' OR EXISTS (SELECT 1 FROM group_members m JOIN groups g ON g.id = m.group_id AND g.active
-		JOIN group_works gw ON gw.group_id = g.id AND gw.work_id = c.work_id WHERE g.id = c.group_id AND m.user_id = nullif($1, '')::uuid)`
+// Com $1 vazio, todos os capítulos; com uma pessoa, só os dos grupos dela, nas obras em que eles podem publicar.
+const ownChapters = `($1 = '' OR EXISTS (SELECT 1 FROM group_members m JOIN groups g ON g.id = m.group_id AND g.active
+	JOIN group_works gw ON gw.group_id = g.id AND gw.work_id = c.work_id WHERE g.id = c.group_id AND m.user_id = nullif($1, '')::uuid))`
+
+const issuesFrom = ` FROM chapter_issues i JOIN chapters c ON c.id = i.chapter_id JOIN works w ON w.id = c.work_id WHERE ` + ownChapters
 
 // Issues junta os erros do mesmo capítulo, começando pelo capítulo que espera há mais tempo.
 func (s *Store) Issues(ctx context.Context, member string) ([]Issue, error) {

@@ -13,6 +13,12 @@ export type Reported = { kind: "comment" | "list"; id: string; userId: string; n
 
 export type Issue = { id: string; chapterId: string; title: string; number: string; kind: "faltando" | "ordem" | "imagem" | "trocado" | "outro"; page: number | null; note: string; createdAt: string };
 
+export type Stats = {
+  since: string | null; before: number; days: { day: string; reads: number }[];
+  works: { id: string; title: string; reads: number; finishes: number }[];
+};
+export type WorkStats = { title: string; chapters: { id: string; number: string; title: string; reads: number; finishes: number; previous: number | null; stopped: number; page: number | null; there: number }[] };
+
 // status 0 é falta de conexão.
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -126,6 +127,9 @@ func (s *Server) panelAPI() map[string]apiHandler {
 		"PUT " + p + "/capitulos/{id}/paginas":    s.apiOrderPages,
 		"DELETE " + p + "/paginas/{id}":           s.apiDeletePage,
 
+		"GET " + p + "/estatisticas":      s.apiStats,
+		"GET " + p + "/estatisticas/{id}": s.apiWorkStats,
+
 		"GET " + p + "/erros":                          s.apiIssues,
 		"POST " + p + "/capitulos/{id}/erros/resolver": s.apiResolveIssues,
 
@@ -179,6 +183,40 @@ func (s *Server) apiResolveIssues(v *staff) (any, error) {
 		return nil, err
 	}
 	return nil, s.store.ResolveIssues(v.r.Context(), c.ID, ids)
+}
+
+// period lê os dias pedidos, só os que a tela oferece.
+func (v *staff) period() (int, error) {
+	switch days := v.r.FormValue("dias"); days {
+	case "7", "30", "90":
+		return strconv.Atoi(days)
+	}
+	return 0, bad("Escolha 7, 30 ou 90 dias.")
+}
+
+func (s *Server) apiStats(v *staff) (any, error) {
+	days, err := v.period()
+	if err != nil {
+		return nil, err
+	}
+	return s.store.Stats(v.r.Context(), v.member(), days)
+}
+
+func (s *Server) apiWorkStats(v *staff) (any, error) {
+	days, err := v.period()
+	if err != nil {
+		return nil, err
+	}
+	ctx, id := v.r.Context(), v.r.PathValue("id")
+	if _, err := s.groups(v, id); err != nil {
+		return nil, err
+	}
+	w, err := s.store.WorkByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	chapters, err := s.store.WorkStats(ctx, v.member(), id, days)
+	return map[string]any{"title": w.Title, "chapters": chapters}, err
 }
 
 type workOut struct {
