@@ -125,30 +125,32 @@ func (s *Server) Handler() http.Handler {
 		"GET /listas/{id}":                 s.list,
 		"GET /biblioteca":                  s.signedIn(s.library),
 		"GET /historico":                   s.signedIn(s.history),
+		"GET /avisos":                      s.signedIn(s.notices),
 		"POST /historico/apagar":           s.signedIn(s.forgetHistory),
 		"POST /historico/{chapter}/apagar": s.signedIn(s.forgetHistory),
 		"GET /conta":                       s.signedIn(s.account),
 		"GET /instalar": func(v *visit) error {
 			return s.render(v, "install", view{Title: "Instalar no celular", Desc: "Como pôr o Mangytoons na tela inicial do celular."})
 		},
-		"GET /entrar":                 s.login,
-		"GET " + auth.CallbackPath:    s.callback,
-		"POST /sair":                  s.logout,
-		"POST /adulto":                s.adult,
-		"POST /conta":                 s.signedIn(s.saveAccount),
-		"POST /conta/apagar":          s.signedIn(s.deleteAccount),
-		"POST /progresso":             s.progress,
-		"POST /leitura":               s.countRead,
-		"POST /biblioteca/{work}":     s.signedIn(s.setLibrary),
-		"POST /comentarios/{chapter}": s.signedIn(s.addComment),
-		"POST /comentario/{id}/{do}":  s.signedIn(s.commentAction),
-		"POST /listas":                s.signedIn(s.saveList),
-		"POST /listas/{id}":           s.signedIn(s.saveList),
-		"POST /listas/{id}/{do}":      s.signedIn(s.listAction),
-		"POST /obra/{work}/listas":    s.signedIn(s.setLists),
-		"GET /painel/{path...}":       s.panel,
-		"GET /painel":                 func(v *visit) error { return v.redirect("/painel/") },
-		"/":                           func(*visit) error { return store.ErrNotFound },
+		"GET /entrar":                    s.login,
+		"GET " + auth.CallbackPath:       s.callback,
+		"POST /sair":                     s.logout,
+		"POST /adulto":                   s.adult,
+		"POST /conta":                    s.signedIn(s.saveAccount),
+		"POST /conta/apagar":             s.signedIn(s.deleteAccount),
+		"POST /progresso":                s.progress,
+		"POST /leitura":                  s.countRead,
+		"POST /biblioteca/{work}":        s.signedIn(s.setLibrary),
+		"POST /biblioteca/{work}/avisos": s.signedIn(s.muteWork),
+		"POST /comentarios/{chapter}":    s.signedIn(s.addComment),
+		"POST /comentario/{id}/{do}":     s.signedIn(s.commentAction),
+		"POST /listas":                   s.signedIn(s.saveList),
+		"POST /listas/{id}":              s.signedIn(s.saveList),
+		"POST /listas/{id}/{do}":         s.signedIn(s.listAction),
+		"POST /obra/{work}/listas":       s.signedIn(s.setLists),
+		"GET /painel/{path...}":          s.panel,
+		"GET /painel":                    func(v *visit) error { return v.redirect("/painel/") },
+		"/":                              func(*visit) error { return store.ErrNotFound },
 	} {
 		pages.Handle(pattern, s.page(h))
 	}
@@ -416,6 +418,7 @@ type view struct {
 
 	User    *store.Session
 	Staff   bool // mostra o link do painel
+	Notices int  // avisos novos
 	Path    string
 	URL     string
 	Section string
@@ -432,6 +435,12 @@ func (s *Server) render(v *visit, name string, data view) error {
 				return err
 			}
 			data.Staff = len(groups) > 0
+		}
+		if name != "chapter" { // o leitor não mostra o sino
+			var err error
+			if data.Notices, err = s.store.NewNotices(v.r.Context(), v.user.UserID); err != nil {
+				return err
+			}
 		}
 	}
 	var out bytes.Buffer
@@ -470,6 +479,7 @@ func (s *Server) funcs() template.FuncMap {
 		},
 		"label":  func(v string) string { return labels[v] },
 		"ago":    ago,
+		"cut":    cut,
 		"add":    func(a, b int) int { return a + b },
 		"slug":   store.Slug,
 		"source": source.Link,

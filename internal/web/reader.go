@@ -112,7 +112,7 @@ func (s *Server) work(v *visit) error {
 		if data["Resume"], err = s.store.Resume(ctx, v.user.UserID, w.ID); err != nil {
 			return err
 		}
-		if data["Saved"], err = s.store.InLibrary(ctx, v.user.UserID, w.ID); err != nil {
+		if data["Following"], data["Muted"], err = s.store.Following(ctx, v.user.UserID, w.ID); err != nil {
 			return err
 		}
 		if data["Lists"], err = s.store.ListsOf(ctx, v.user.UserID, w.ID); err != nil {
@@ -238,6 +238,25 @@ func (s *Server) setLibrary(v *visit) error {
 		return err
 	}
 	return v.back()
+}
+
+// muteWork liga ou desliga os avisos de uma obra que a pessoa segue.
+func (s *Server) muteWork(v *visit) error {
+	if err := s.store.MuteWork(v.r.Context(), v.user.UserID, v.r.PathValue("work"), v.r.FormValue("ligar") != "1"); err != nil {
+		return err
+	}
+	return v.back()
+}
+
+func (s *Server) notices(v *visit) error {
+	notices, err := s.store.Notices(v.r.Context(), v.user.UserID)
+	if err != nil {
+		return err
+	}
+	if err := s.store.SeeNotices(v.r.Context(), v.user.UserID); err != nil {
+		return err
+	}
+	return s.render(v, "notices", view{Title: "Avisos", Data: notices})
 }
 
 func (s *Server) group(v *visit) error {

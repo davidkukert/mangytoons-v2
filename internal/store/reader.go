@@ -63,9 +63,14 @@ func (s *Store) RenewSession(ctx context.Context, hash []byte, maxAge time.Durat
 	return out, clean(err)
 }
 
-func (s *Store) InLibrary(ctx context.Context, userID, workID string) (in bool, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM library WHERE user_id = $1 AND work_id = $2)`, userID, workID).Scan(&in)
-	return in, err
+// Following diz se a pessoa segue a obra, que é o mesmo que ter na biblioteca, e se desligou os avisos dela.
+func (s *Store) Following(ctx context.Context, userID, workID string) (in, muted bool, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT count(*) > 0, coalesce(bool_or(muted), false) FROM library WHERE user_id = $1 AND work_id = $2`, userID, workID).Scan(&in, &muted)
+	return in, muted, err
+}
+
+func (s *Store) MuteWork(ctx context.Context, userID, workID string, muted bool) error {
+	return s.exec(ctx, `UPDATE library SET muted = $3 WHERE user_id = $1 AND work_id = $2`, userID, workID, muted)
 }
 
 func (s *Store) SetLibrary(ctx context.Context, userID, workID string, in bool) error {

@@ -3,7 +3,7 @@
 {{if not $c.Body}}<p class="soft">Comentário apagado.</p>{{else if $c.Spoiler}}<details class="spoiler"><summary>Contém spoiler. Mostrar</summary><p>{{$c.Body}}</p></details>{{else}}<p>{{$c.Body}}</p>{{end}}
 {{if and .user $c.Body}}<form class="tools" method="post">
 <input type="hidden" name="volta" value="{{.path}}">
-{{if .user.Nick}}<button type="button" data-reply="{{.top}}" data-nick="{{$c.Nick}}">Responder</button>{{end}}
+{{if .user.Nick}}<button type="button" data-reply="{{$c.ID}}" data-nick="{{$c.Nick}}">Responder</button>{{end}}
 {{if eq $c.UserID .user.UserID}}<button formaction="/comentario/{{$c.ID}}/apagar">Apagar</button>{{else}}<button formaction="/comentario/{{$c.ID}}/denunciar">Denunciar</button>{{end}}
 </form>{{end}}</article>{{end}}
 
@@ -30,7 +30,7 @@
 <p class="replying" hidden>Respondendo a <strong></strong> <button type="button" class="link" data-cancel>Cancelar</button></p>
 <label for="texto">Seu comentário</label><textarea id="texto" name="texto" rows="3" maxlength="1000" required></textarea>
 <div class="row"><label class="check"><input type="checkbox" name="spoiler" value="1">Contém spoiler</label><button class="button small">Enviar</button></div></form>{{end}}
-{{range $t := .Data.Comments}}{{template "comment" (dict "c" $t "top" $t.ID "at" $t.When "user" $.User "path" $.Path)}}
-{{with .Replies}}<div class="replies">{{range .}}{{template "comment" (dict "c" . "top" $t.ID "at" .When "user" $.User "path" $.Path)}}{{end}}</div>{{end}}{{else}}<p class="soft">Ninguém comentou ainda.</p>{{end}}
+{{range $t := .Data.Comments}}{{template "comment" (dict "c" $t "at" $t.When "user" $.User "path" $.Path)}}
+{{with .Replies}}<div class="replies">{{range .}}{{template "comment" (dict "c" . "at" .When "user" $.User "path" $.Path)}}{{end}}</div>{{end}}{{else}}<p class="soft">Ninguém comentou ainda.</p>{{end}}
 </section></div>
 <script src="{{asset "reader.js"}}" defer></script>{{end}}

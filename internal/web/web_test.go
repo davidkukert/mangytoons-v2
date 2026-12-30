@@ -399,6 +399,75 @@ func TestReads(t *testing.T) {
 	}
 }
 
+func TestNotices(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	for _, who := range []string{"ana", "bia", "caio"} {
+		s.login(who)
+		s.form(who, "/conta", 303, "apelido", who+" x")
+	}
+	w := s.work("Obra", nil)
+	old := s.chapter(w, "1", 1, past())
+	fresh := func() string { // o texto do sino
+		_, after, _ := strings.Cut(s.get("ana", "/catalogo", 200), `href="/avisos" aria-label="`)
+		label, _, _ := strings.Cut(after, `"`)
+		return label
+	}
+	check := func(want string) {
+		t.Helper()
+		if got := fresh(); got != want {
+			t.Errorf("sino: %q, esperado %q", got, want)
+		}
+	}
+	s.form("ana", "/biblioteca/"+w, 303, "salvar", "1")
+	check("Avisos") // o que saiu antes de seguir não é novidade
+	now := time.Now()
+	two := s.chapter(w, "2", 1, &now)
+	s.chapter(w, "3", 1, &now)
+	s.chapter(w, "4", 1, &now)
+	soon := now.Add(time.Hour)
+	s.chapter(w, "5", 1, &soon)
+	check("Avisos, 1 novo") // um envio em massa é um aviso só
+	s.form("ana", "/progresso", 204, "capitulo", two, "pagina", "1")
+	page := s.get("ana", "/avisos", 200)
+	if !strings.Contains(page, "3 capítulos novos, do 2 ao 4") || !strings.Contains(page, `href="/obras/obra/3"`) {
+		t.Error("aviso de capítulos:", page)
+	}
+	check("Avisos")
+	if s.get("bia", "/avisos", 200); strings.Contains(s.get("bia", "/avisos", 200), "/obras/obra") {
+		t.Error("quem não segue recebeu aviso")
+	}
+
+	s.form("ana", "/biblioteca/"+w+"/avisos", 303, "ligar", "0")
+	s.chapter(w, "6", 1, past())
+	if _, err := s.db.Exec(t.Context(), `UPDATE chapters SET published_at = now() WHERE number = 6`); err != nil {
+		t.Fatal(err)
+	}
+	check("Avisos")
+	s.form("ana", "/biblioteca/"+w+"/avisos", 303, "ligar", "1")
+	check("Avisos, 1 novo")
+	s.get("ana", "/avisos", 200)
+	s.form("bia", "/biblioteca/"+w+"/avisos", 404, "ligar", "0") // não segue
+
+	// Caio abre a conversa, Ana responde, Bia responde à Ana: Ana e Caio sabem.
+	s.form("caio", "/comentarios/"+old, 303, "texto", "primeiro")
+	first := s.text(`SELECT id::text FROM comments`)
+	s.form("ana", "/comentarios/"+old, 303, "texto", "segundo", "resposta", first)
+	check("Avisos") // a própria resposta não avisa
+	s.form("bia", "/comentarios/"+old, 303, "texto", "terceiro", "resposta", s.text(`SELECT id::text FROM comments WHERE body = 'segundo'`))
+	check("Avisos, 1 novo")
+	if page := s.get("ana", "/avisos", 200); !strings.Contains(page, "bia x respondeu você") || !strings.Contains(page, "terceiro") {
+		t.Error("aviso de resposta:", page)
+	}
+	if n := strings.Count(s.get("caio", "/avisos", 200), "respondeu você"); n != 2 {
+		t.Error("respostas na conversa do Caio:", n)
+	}
+	s.form("bia", "/comentario/"+s.text(`SELECT id::text FROM comments WHERE body = 'terceiro'`)+"/apagar", 303)
+	if strings.Contains(s.get("ana", "/avisos", 200), "respondeu você") {
+		t.Error("a resposta apagada continuou nos avisos")
+	}
+}
+
 func TestHistory(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)

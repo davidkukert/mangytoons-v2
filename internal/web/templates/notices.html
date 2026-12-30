@@ -1,0 +1,8 @@
+{{define "main"}}<div class="wrap"><h1 data-jp="お知らせ">Avisos</h1>
+{{if .Data}}<ul class="updates notices">{{range $i, $n := .Data}}
+<li{{if .New}} class="new"{{end}}><a class="what" href="/obras/{{.Slug}}/{{.Number}}{{with .Comment}}#c-{{.}}{{end}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "64px" "lazy" (gt $i 7))}}<span>
+{{- if .Chapters}}<strong>{{.Title}}</strong><small>{{if eq .Chapters 1}}Capítulo {{.First}}{{else if eq .Chapters 2}}Capítulos {{.First}} e {{.Last}}{{else}}{{.Chapters}} capítulos novos, do {{.First}} ao {{.Last}}{{end}}</small>
+{{- else}}<strong>{{if .Nick}}{{.Nick}}{{else}}Alguém{{end}} respondeu você</strong><small>{{if .Spoiler}}A resposta contém spoiler.{{else}}{{cut .Body 120}}{{end}}</small><small>{{.Title}}, capítulo {{.Number}}</small>{{end -}}
+</span></a><time datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{if .New}}<span class="sr">Novo, </span>{{end}}{{ago .At}}</time></li>{{end}}
+</ul>{{else}}<div class="empty"><p>Siga uma obra para saber aqui quando sair um capítulo novo. As respostas aos seus comentários também aparecem nesta página.</p><p><a class="button" href="/catalogo">Ver catálogo</a></p></div>{{end}}
+</div>{{end}}
