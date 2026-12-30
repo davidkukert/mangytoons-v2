@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/davidkukert/mangytoons-v2/internal/push"
 	"github.com/davidkukert/mangytoons-v2/internal/store"
 )
 
@@ -256,7 +257,62 @@ func (s *Server) notices(v *visit) error {
 	if err := s.store.SeeNotices(v.r.Context(), v.user.UserID); err != nil {
 		return err
 	}
-	return s.render(v, "notices", view{Title: "Avisos", Data: notices})
+	device := &store.Device{Chapters: true, Replies: true}
+	if id := s.deviceID(v); id != "" {
+		d, err := s.store.Device(v.r.Context(), v.user.UserID, id)
+		if err == nil {
+			device = d
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+	}
+	return s.render(v, "notices", view{Title: "Avisos", Data: map[string]any{"Notices": notices, "Device": device, "Key": s.push.Public}})
+}
+
+// O cookie diz qual aparelho é este, para a página mostrar o estado certo e a saída da conta desligar os avisos.
+const deviceTTL = 400 * 24 * time.Hour
+
+func (s *Server) deviceID(v *visit) string {
+	c, err := v.r.Cookie(s.cookie("aparelho"))
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+func (s *Server) saveDevice(v *visit) error {
+	d := store.Device{ID: s.deviceID(v), Endpoint: v.r.FormValue("endereco"), Chapters: v.r.FormValue("capitulos") == "1", Replies: v.r.FormValue("respostas") == "1"}
+	if !push.Allowed(d.Endpoint) {
+		return problem{http.StatusBadRequest, "Este navegador usa um serviço de avisos que o site não conhece."}
+	}
+	var err error
+	if d.P256dh, d.Auth, err = push.Keys(v.r.FormValue("chave"), v.r.FormValue("segredo")); err != nil {
+		return problem{http.StatusBadRequest, "O navegador não informou as chaves dos avisos."}
+	}
+	id, err := s.store.SaveDevice(v.r.Context(), v.user.UserID, d)
+	if err != nil {
+		return err
+	}
+	s.setCookie(v, "aparelho", id, deviceTTL)
+	v.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) dropDevice(v *visit) error {
+	if err := s.forgetDevice(v); err != nil {
+		return err
+	}
+	v.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) forgetDevice(v *visit) error {
+	id := s.deviceID(v)
+	if id == "" {
+		return nil
+	}
+	s.setCookie(v, "aparelho", "", 0)
+	return s.store.DropDevice(v.r.Context(), id)
 }
 
 func (s *Server) group(v *visit) error {

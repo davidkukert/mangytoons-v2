@@ -16,6 +16,7 @@ import (
 	"github.com/davidkukert/mangytoons-v2/internal/config"
 	"github.com/davidkukert/mangytoons-v2/internal/demo"
 	"github.com/davidkukert/mangytoons-v2/internal/media"
+	"github.com/davidkukert/mangytoons-v2/internal/push"
 	"github.com/davidkukert/mangytoons-v2/internal/store"
 	"github.com/davidkukert/mangytoons-v2/internal/web"
 )
@@ -78,7 +79,11 @@ func serve(ctx context.Context, cfg *config.Config, st *store.Store, files media
 	if err != nil {
 		return err
 	}
-	site, err := web.New(cfg, st, login, files)
+	sender, err := push.New(ctx, st, cfg.AppURL)
+	if err != nil {
+		return err
+	}
+	site, err := web.New(cfg, st, login, files, sender)
 	if err != nil {
 		return err
 	}
@@ -86,6 +91,7 @@ func serve(ctx context.Context, cfg *config.Config, st *store.Store, files media
 	srv := &http.Server{Addr: cfg.Listen, Handler: site.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5 * time.Minute,
 		WriteTimeout: 6 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
 
+	go sender.Run(ctx)
 	go func() {
 		for {
 			if err := st.Cleanup(ctx, files.Delete); err != nil && ctx.Err() == nil {

@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/davidkukert/mangytoons-v2/internal/auth"
 	"github.com/davidkukert/mangytoons-v2/internal/config"
 	"github.com/davidkukert/mangytoons-v2/internal/media"
+	"github.com/davidkukert/mangytoons-v2/internal/push"
 	"github.com/davidkukert/mangytoons-v2/internal/store"
 )
 
@@ -76,7 +79,11 @@ func open(t *testing.T) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(c, st, a, files)
+	p, err := push.New(ctx, st, c.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(c, st, a, files, p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,6 +472,109 @@ func TestNotices(t *testing.T) {
 	s.form("bia", "/comentario/"+s.text(`SELECT id::text FROM comments WHERE body = 'terceiro'`)+"/apagar", 303)
 	if strings.Contains(s.get("ana", "/avisos", 200), "respondeu você") {
 		t.Error("a resposta apagada continuou nos avisos")
+	}
+}
+
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestPush(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	for _, who := range []string{"ana", "bia"} {
+		s.login(who)
+		s.form(who, "/conta", 303, "apelido", who+" x")
+	}
+	w := s.work("Obra", nil)
+	first := s.chapter(w, "1", 1, past())
+	status, sent := 201, map[string]int{}
+	var mu sync.Mutex
+	s.srv.push.Client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		sent[r.URL.Path]++
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "vapid t=") || r.Header.Get("Content-Encoding") != "aes128gcm" {
+			t.Error("cabeçalhos:", r.Header)
+		}
+		return &http.Response{StatusCode: status, Status: fmt.Sprint(status), Body: http.NoBody}, nil
+	})
+	run := func(want map[string]int) {
+		t.Helper()
+		clear(sent)
+		if err := s.srv.push.Once(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if !maps.Equal(sent, want) {
+			t.Errorf("enviados: %v, esperado %v", sent, want)
+		}
+	}
+	sql := func(q string) {
+		t.Helper()
+		if _, err := s.db.Exec(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const key, secret = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "BTBZMqHH6r4Tts7J_aSIgg"
+	on := func(who, path string, more ...string) string {
+		t.Helper()
+		res := s.form(who, "/aparelho", 204, append([]string{"endereco", "https://fcm.googleapis.com/" + path, "chave", key, "segredo", secret}, more...)...)
+		return res.Result().Cookies()[0].Value
+	}
+	s.form("ana", "/aparelho", 400, "endereco", "https://127.0.0.1/x", "chave", key, "segredo", secret)
+	s.form("ana", "/aparelho", 400, "endereco", "https://fcm.googleapis.com/x", "chave", "x", "segredo", secret)
+	s.form("", "/aparelho", 303)
+	on("ana", "ana", "capitulos", "1", "respostas", "1")
+	on("ana", "ana-so-respostas", "respostas", "1")
+	on("bia", "bia", "capitulos", "1", "respostas", "1") // não segue a obra
+	s.form("ana", "/biblioteca/"+w, 303, "salvar", "1")
+	run(map[string]int{}) // o capítulo saiu antes de seguir
+
+	// Um envio em massa espera terminar e vira um aviso só.
+	now := time.Now()
+	s.chapter(w, "2", 1, &now)
+	three := s.chapter(w, "3", 1, &now)
+	run(map[string]int{})
+	sql(`UPDATE library SET added_at = now() - interval '1 hour'; UPDATE chapters SET published_at = now() - interval '11 minutes' WHERE number > 1`)
+	run(map[string]int{"/ana": 1})
+	run(map[string]int{})
+	s.api("editor", "PATCH", "/obras/"+w+"/capitulos", map[string]any{"ids": []string{three}, "publish": false}, 200)
+	s.api("editor", "PATCH", "/obras/"+w+"/capitulos", map[string]any{"ids": []string{three}, "publish": true}, 200)
+	sql(`UPDATE chapters SET published_at = now() - interval '11 minutes' WHERE number = 3`)
+	run(map[string]int{}) // publicar de novo não avisa de novo
+
+	// Resposta: vai a todos os aparelhos da Ana e não a quem escreveu.
+	s.form("ana", "/comentarios/"+first, 303, "texto", "oi")
+	s.form("bia", "/comentarios/"+first, 303, "texto", "olá", "resposta", s.text(`SELECT id::text FROM comments`))
+	status = 503 // falha passageira: tenta mais tarde
+	run(map[string]int{"/ana": 1, "/ana-so-respostas": 1})
+	run(map[string]int{})
+	sql(`UPDATE pushes SET due = now()`)
+	status = 410 // desligado no navegador: o aparelho sai
+	run(map[string]int{"/ana": 1, "/ana-so-respostas": 1})
+	if n := s.text(`SELECT count(*)::text FROM devices`); n != "1" {
+		t.Error("aparelhos:", n)
+	}
+
+	// O aparelho troca de dono, e sair da conta o desliga.
+	id := on("ana", "bia", "capitulos", "1")
+	if s.text(`SELECT count(*)::text FROM devices d JOIN users u ON u.id = d.user_id AND u.subject = 'ana'`) != "1" {
+		t.Error("o aparelho não trocou de dono")
+	}
+	r := httptest.NewRequest("GET", "http://site.test/avisos", nil)
+	r.AddCookie(&http.Cookie{Name: "sessao", Value: "ana"})
+	r.AddCookie(&http.Cookie{Name: "aparelho", Value: id})
+	res := httptest.NewRecorder()
+	s.h.ServeHTTP(res, r)
+	if !strings.Contains(res.Body.String(), " data-on") || strings.Contains(s.get("ana", "/avisos", 200), " data-on") {
+		t.Error("estado do aparelho na página")
+	}
+	r = httptest.NewRequest("POST", "http://site.test/sair", nil)
+	r.AddCookie(&http.Cookie{Name: "sessao", Value: "ana"})
+	r.AddCookie(&http.Cookie{Name: "aparelho", Value: id})
+	s.h.ServeHTTP(httptest.NewRecorder(), r)
+	if n := s.text(`SELECT count(*)::text FROM devices`); n != "0" {
+		t.Error("aparelhos depois de sair:", n)
 	}
 }
 

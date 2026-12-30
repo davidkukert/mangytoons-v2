@@ -24,6 +24,7 @@ import (
 	"github.com/davidkukert/mangytoons-v2/internal/auth"
 	"github.com/davidkukert/mangytoons-v2/internal/config"
 	"github.com/davidkukert/mangytoons-v2/internal/media"
+	"github.com/davidkukert/mangytoons-v2/internal/push"
 	"github.com/davidkukert/mangytoons-v2/internal/source"
 	"github.com/davidkukert/mangytoons-v2/internal/store"
 	"github.com/davidkukert/mangytoons-v2/internal/translate"
@@ -46,6 +47,7 @@ type Server struct {
 	store  *store.Store
 	auth   *auth.Auth
 	media  media.Storage
+	push   *push.Sender
 	pages  map[string]*template.Template
 	assets map[string]string // nome → versão
 	issuer string            // origem do Tifaages, para a CSP
@@ -54,8 +56,8 @@ type Server struct {
 	translate *translate.Client // nil sem a chave
 }
 
-func New(c *config.Config, st *store.Store, a *auth.Auth, m media.Storage) (*Server, error) {
-	s := &Server{cfg: c, store: st, auth: a, media: m, pages: map[string]*template.Template{}, assets: map[string]string{},
+func New(c *config.Config, st *store.Store, a *auth.Auth, m media.Storage, p *push.Sender) (*Server, error) {
+	s := &Server{cfg: c, store: st, auth: a, media: m, push: p, pages: map[string]*template.Template{}, assets: map[string]string{},
 		source: source.New(), translate: translate.New(c.CloudflareAccount, c.CloudflareAIToken)}
 	u, err := url.Parse(c.Issuer)
 	if err != nil {
@@ -126,6 +128,8 @@ func (s *Server) Handler() http.Handler {
 		"GET /biblioteca":                  s.signedIn(s.library),
 		"GET /historico":                   s.signedIn(s.history),
 		"GET /avisos":                      s.signedIn(s.notices),
+		"POST /aparelho":                   s.signedIn(s.saveDevice),
+		"POST /aparelho/parar":             s.signedIn(s.dropDevice),
 		"POST /historico/apagar":           s.signedIn(s.forgetHistory),
 		"POST /historico/{chapter}/apagar": s.signedIn(s.forgetHistory),
 		"GET /conta":                       s.signedIn(s.account),
@@ -174,6 +178,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	mux.HandleFunc("GET /app.webmanifest", s.manifest)
 	static, _ := fs.Sub(files, "static")
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) { // na raiz, para valer no site todo
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFileFS(w, r, static, "sw.js")
+	})
 	assets := http.StripPrefix("/static/", http.FileServerFS(static))
 	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
 		cache := "public, max-age=3600"
@@ -359,6 +367,9 @@ func (s *Server) logout(v *visit) error {
 	s.setCookie(v, "sessao", "", 0)
 	if v.user == nil {
 		return v.redirect("/")
+	}
+	if err := s.forgetDevice(v); err != nil { // os avisos são de quem saiu
+		return err
 	}
 	if err := s.store.Logout(v.r.Context(), v.hash); err != nil {
 		return err
