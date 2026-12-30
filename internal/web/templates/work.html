@@ -16,11 +16,14 @@
     {{if .Data.Following}}<form class="mute" method="post" action="/biblioteca/{{$w.ID}}/avisos"><input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="ligar" value="{{if .Data.Muted}}1{{else}}0{{end}}"><p>{{template "icon" "bell"}}{{if .Data.Muted}}Avisos desligados{{else}}Você recebe os avisos{{end}}</p><button class="link">{{if .Data.Muted}}Ligar{{else}}Desligar{{end}}</button></form>{{end}}
 </aside>
 <div class="about">
-  <p class="facts"><span>{{label $w.Kind}}</span><span>{{label $w.Status}}</span>{{if $w.Adult}}<span>18+</span>{{end}}</p>
+  <p class="facts"><span>{{label $w.Kind}}</span><span>{{label $w.Status}}</span>{{if $w.Adult}}<span>18+</span>{{end}}{{with $w.Average}}<b>{{template "icon" "star"}}<span class="sr">Nota média </span>{{.}} <small>{{plural $w.Ratings "nota" "notas"}}</small></b>{{end}}</p>
   <h1>{{$w.Title}}</h1>
   {{with $w.AltTitles}}<p class="soft">{{range $i, $t := .}}{{if $i}}, {{end}}{{$t}}{{end}}</p>{{end}}
   {{with $w.Synopsis}}<p class="synopsis">{{.}}</p>{{end}}
   <dl>{{with $w.Author}}<div><dt>Roteiro</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}{{with $w.Artist}}<div><dt>Arte</dt><dd><a href="/catalogo?q={{.}}">{{.}}</a></dd></div>{{end}}{{with $w.Genres}}<div><dt>Gêneros</dt><dd>{{range $i, $g := .}}{{if $i}}, {{end}}<a href="/catalogo?genero={{slug $g}}">{{$g}}</a>{{end}}</dd></div>{{end}}{{with $w.MangaDex}}<div><dt>Dados da obra</dt><dd><a href="{{source .}}" rel="noopener">MangaDex</a></dd></div>{{end}}</dl>
+  {{if .User}}<div class="rate">{{if .Data.CanRate}}<p id="nota">{{if .Data.Stars}}Sua nota{{else}}O que achou da obra?{{end}}</p>
+    <form method="post" action="/obra/{{$w.ID}}/nota" aria-labelledby="nota"><input type="hidden" name="volta" value="{{.Path}}"><span class="stars">{{range $i := 5}}{{$n := add $i 1}}<button name="nota" value="{{$n}}"{{if le $n $.Data.Stars}} class="on"{{end}} aria-label="{{plural $n "estrela" "estrelas"}}"{{if eq $n $.Data.Stars}} aria-current="true"{{end}}>{{template "icon" "star"}}</button>{{end}}</span>{{if .Data.Stars}}<button class="link" name="nota" value="0">Tirar nota</button>{{end}}</form>
+  {{else if .Data.Chapters}}<p>Leia um capítulo para dar a sua nota.</p>{{end}}</div>{{end}}
   <h2>{{plural (len .Data.Chapters) "capítulo" "capítulos"}}</h2>
   {{if .Data.Chapters}}<ol class="chapters">{{range .Data.Chapters}}
   <li{{if .Read}} class="read"{{end}}><a href="/obras/{{$w.Slug}}/{{.Number}}"><b aria-hidden="true">{{.Number}}</b><strong>{{if .Title}}<span class="sr">Capítulo {{.Number}}: </span>{{.Title}}{{else}}Capítulo {{.Number}}{{end}}</strong>{{if .Read}}<small>Lido</small>{{end}}</a><span class="soft">{{if .GroupSlug}}<a class="tag" href="/grupos/{{.GroupSlug}}"><span class="sr">Traduzido por </span>{{.GroupName}}</a>{{end}}{{if .AI}}<span class="tag ai" title="Traduzido com IA"><span class="sr">Traduzido com </span>IA</span>{{end}}<time datetime="{{.PublishedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{ago .PublishedAt}}</time></span></li>{{end}}

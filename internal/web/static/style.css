@@ -49,8 +49,11 @@ body:not(.on-chapter) .wrap.narrow > * { max-width: 43rem; }
 .row:has(> h1) { row-gap: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .facts { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
-.facts span { padding: .1rem .7rem; border: 1px solid var(--field); border-radius: 3px; font-size: .875rem; font-weight: 600; transform: skewX(-10deg); }
-.facts span:first-child { border-color: var(--accent); color: var(--accent); }
+.facts > span { padding: .1rem .7rem; border: 1px solid var(--field); border-radius: 3px; font-size: .875rem; font-weight: 600; transform: skewX(-10deg); }
+.facts > span:first-child { border-color: var(--accent); color: var(--accent); }
+.facts b { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; }
+.facts b svg { width: 1.15rem; height: 1.15rem; color: var(--accent); }
+.facts small { color: var(--soft); font-size: .875rem; font-weight: 400; }
 /* Marcadores: quem traduziu e se houve IA. */
 .tag { display: inline-block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; padding: .1rem .55rem; border-radius: 3px; background: var(--raise); color: var(--text); font-size: .8125rem; font-style: normal; font-weight: 600; text-decoration: none; }
 a.tag:hover { background: #343434; }
@@ -183,6 +186,17 @@ dialog :is(select, input:not([type=checkbox]), textarea) { background: var(--bg)
 .phone > div { flex: 1 1 15rem; }
 .phone p { margin: .15rem 0 0; color: var(--soft); font-size: .9375rem; line-height: 1.4; }
 .phone form:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; font-size: .9375rem; }
+/* A sua nota: passar por uma estrela acende as anteriores. */
+.rate { max-width: 21rem; margin: -1rem 0 2.5rem; font-size: .9375rem; }
+.rate p { margin: 0; color: var(--soft); }
+.rate form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.stars { display: flex; margin-left: -.5rem; }
+.stars button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--field); cursor: pointer; }
+.stars button.on { color: var(--accent); }
+@media (hover: hover) {
+  .stars:hover button { color: var(--field); }
+  .stars button:is(:hover, :has(~ button:hover)) { color: var(--accent-hover); }
+}
 .mute { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .75rem; font-size: .9375rem; }
 .mute p { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--soft); }
 .mute svg { width: 20px; }
@@ -212,6 +226,8 @@ dialog :is(select, input:not([type=checkbox]), textarea) { background: var(--bg)
 .frame .cover { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
 .card:hover .cover { transform: scale(1.04); }
 .frame small { position: absolute; left: 0; bottom: 0; padding: .2rem .6rem; border-top-right-radius: 4px; background: var(--bg); font-size: .8125rem; font-weight: 600; }
+.frame .score { left: auto; right: 0; display: flex; align-items: center; gap: .2rem; border-top-right-radius: 0; border-top-left-radius: 4px; }
+.score svg { width: .9rem; height: .9rem; color: var(--accent); }
 .card strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: .7rem; line-height: 1.25; font-weight: 700; }
 .latest { display: inline-block; margin-top: .15rem; font-size: .9375rem; font-weight: 600; text-decoration: none; }
 .latest:hover { text-decoration: underline; }

@@ -578,6 +578,69 @@ func TestPush(t *testing.T) {
 	}
 }
 
+func TestRatings(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	w, few := s.work("Obra", nil), s.work("Poucas", nil)
+	chapter := s.chapter(w, "1", 1, past())
+	s.chapter(few, "1", 1, past())
+	many := s.work("Muitas", nil)
+	s.chapter(many, "1", 1, past())
+	path := "/obra/" + w + "/nota"
+	s.form("", path, 303, "nota", "5") // leva ao login
+	s.login("p0")
+	s.form("p0", path, 403, "nota", "5") // ainda não leu
+	if !strings.Contains(s.get("p0", "/obras/obra", 200), "Leia um capítulo para dar a sua nota") {
+		t.Error("convite para ler")
+	}
+	for i := range 5 {
+		who := fmt.Sprint("p", i)
+		if i > 0 {
+			s.login(who)
+		}
+		s.form(who, "/progresso", 204, "capitulo", chapter, "pagina", "1")
+		if strings.Contains(s.get("", "/obras/obra", 200), "Nota média") {
+			t.Error("média com", i, "notas")
+		}
+		s.form(who, path, 303, "nota", fmt.Sprint(1+i%2))
+		s.form(who, path, 303, "nota", "4") // trocar não soma outra
+	}
+	s.form("p0", path, 303, "nota", "5")
+	for _, bad := range []string{"6", "-1", "x", ""} {
+		s.form("p0", path, 400, "nota", bad)
+	}
+	if page := s.get("p0", "/obras/obra", 200); !strings.Contains(page, `</span>4,2 <small>5 notas`) || strings.Count(page, `class="on"`) != 5 {
+		t.Error("página da obra:", page)
+	}
+	// Uma obra com muitas notas, e outra com uma nota só.
+	for i := range 40 {
+		s.login(fmt.Sprint("q", i))
+	}
+	if _, err := s.db.Exec(t.Context(), `INSERT INTO ratings (user_id, work_id, stars) SELECT id, $1::uuid, CASE WHEN subject IN ('q0', 'q1', 'q2', 'q3') THEN 5 ELSE 4 END FROM users WHERE subject LIKE 'q%'
+		UNION ALL SELECT id, $2::uuid, 5 FROM users WHERE subject = 'q0'`, many, few); err != nil {
+		t.Fatal(err)
+	}
+	order := func() string {
+		page, out := s.get("", "/catalogo?ordem=notas", 200), []string{}
+		for _, part := range strings.Split(page, `class="card" href="/obras/`)[1:] {
+			slug, _, _ := strings.Cut(part, `"`)
+			out = append(out, slug)
+		}
+		return strings.Join(out, " ")
+	}
+	// Com a mesma média, mais notas pesam mais.
+	if _, err := s.db.Exec(t.Context(), `UPDATE ratings SET stars = CASE WHEN work_id = $1 THEN 1 ELSE 5 END`, few); err != nil {
+		t.Fatal(err)
+	}
+	if got := order(); got != "muitas obra poucas" {
+		t.Error("ordem com a mesma média:", got)
+	}
+	s.form("p0", path, 303, "nota", "0")
+	if strings.Contains(s.get("", "/obras/obra", 200), "Nota média") {
+		t.Error("a nota tirada continua na média")
+	}
+}
+
 func TestIssues(t *testing.T) {
 	s := open(t)
 	s.login("editor", permEdit)
