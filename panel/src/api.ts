@@ -1,5 +1,5 @@
 export type Group = { id: string; name: string; description: string; link: string; active: boolean; works: number; members: number };
-export type Me = { name: string; edit: boolean; moderate: boolean; translate: boolean; groups: Group[] };
+export type Me = { name: string; edit: boolean; moderate: boolean; translate: boolean; groups: Group[]; issues: number };
 export type Hit = { id: string; title: string; label: string; thumb: string; portuguese: boolean; workId: string };
 export type Work = {
   id: string; slug: string; title: string; altTitles: string[]; synopsis: string; author: string; artist: string;
@@ -10,6 +10,8 @@ export type Chapter = { id: string; workId: string; groupId: string | null; grou
 export type Page = { id: string; url: string; width: number; height: number };
 export type Person = { id: string; name: string; email: string };
 export type Reported = { kind: "comment" | "list"; id: string; userId: string; nick: string; muted: boolean; text: string; where: string; url: string; reports: number };
+
+export type Issue = { id: string; chapterId: string; title: string; number: string; kind: "faltando" | "ordem" | "imagem" | "trocado" | "outro"; page: number | null; note: string; createdAt: string };
 
 // status 0 é falta de conexão.
 export class ApiError extends Error {

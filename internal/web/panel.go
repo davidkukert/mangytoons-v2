@@ -126,6 +126,9 @@ func (s *Server) panelAPI() map[string]apiHandler {
 		"PUT " + p + "/capitulos/{id}/paginas":    s.apiOrderPages,
 		"DELETE " + p + "/paginas/{id}":           s.apiDeletePage,
 
+		"GET " + p + "/erros":                          s.apiIssues,
+		"POST " + p + "/capitulos/{id}/erros/resolver": s.apiResolveIssues,
+
 		"GET " + p + "/grupos":               editor(func(v *staff) (any, error) { return s.store.Groups(v.r.Context()) }),
 		"POST " + p + "/grupos":              editor(s.apiSaveGroup),
 		"GET " + p + "/grupos/{id}":          editor(s.apiGroup),
@@ -147,7 +150,35 @@ func (s *Server) panelAPI() map[string]apiHandler {
 
 func (s *Server) apiMe(v *staff) (any, error) {
 	groups, err := s.store.GroupsOf(v.r.Context(), v.user.UserID, "")
-	return map[string]any{"name": v.user.Name, "edit": v.edit, "moderate": v.moderate, "translate": s.translate != nil, "groups": groups}, err
+	if err != nil {
+		return nil, err
+	}
+	issues, err := s.store.IssueChapters(v.r.Context(), v.member())
+	return map[string]any{"name": v.user.Name, "edit": v.edit, "moderate": v.moderate, "translate": s.translate != nil, "groups": groups, "issues": issues}, err
+}
+
+// member limita as consultas aos grupos da pessoa; vazio, para editores, é tudo.
+func (v *staff) member() string {
+	if v.edit {
+		return ""
+	}
+	return v.user.UserID
+}
+
+func (s *Server) apiIssues(v *staff) (any, error) {
+	return s.store.Issues(v.r.Context(), v.member())
+}
+
+func (s *Server) apiResolveIssues(v *staff) (any, error) {
+	var ids []string
+	if err := v.read(&ids); err != nil {
+		return nil, err
+	}
+	c, _, err := s.ownChapter(v, v.r.PathValue("id"))
+	if err != nil {
+		return nil, err
+	}
+	return nil, s.store.ResolveIssues(v.r.Context(), c.ID, ids)
 }
 
 type workOut struct {
@@ -156,10 +187,7 @@ type workOut struct {
 }
 
 func (s *Server) apiWorks(v *staff) (any, error) {
-	f := store.Filter{Query: strings.ReplaceAll(v.r.FormValue("q"), "\x00", ""), ByTitle: true, Drafts: true, Limit: 500}
-	if !v.edit {
-		f.Member = v.user.UserID
-	}
+	f := store.Filter{Query: strings.ReplaceAll(v.r.FormValue("q"), "\x00", ""), ByTitle: true, Drafts: true, Limit: 500, Member: v.member()}
 	works, err := s.store.Works(v.r.Context(), f)
 	out := make([]workOut, len(works))
 	for i, w := range works {

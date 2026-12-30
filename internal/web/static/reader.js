@@ -87,10 +87,46 @@ reader.querySelector(".pages").addEventListener("click", (e) => {
   show(current + (e.clientX > box.left + box.width / 2 ? forward : -forward));
 });
 addEventListener("keydown", (e) => {
-  if (e.target.closest("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest("input, textarea, select, dialog") || e.ctrlKey || e.metaKey || e.altKey) return;
   const side = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!side) return;
   if (paged) { e.preventDefault(); show(current + side * forward); }
 });
 reader.querySelector("[data-jump]").addEventListener("change", (e) => location.assign(e.target.value));
 if (!location.hash) apply(); else { paged = false; modeButton.textContent = "Páginas"; count.hidden = true; }
+
+// Avisar erro: a página vai preenchida quando dá para saber qual é.
+const report = document.querySelector("#erro");
+if (report) {
+  const form = report.querySelector("form");
+  const result = form.querySelector(".result");
+  const send = form.querySelector("button");
+  const say = (text) => { result.textContent = text; result.hidden = !text; };
+  const opener = document.querySelector("[data-report]");
+  opener.hidden = false;
+  opener.addEventListener("click", () => {
+    const broken = pages.findIndex((p) => p.complete && !p.naturalWidth) + 1;
+    form.reset();
+    form.elements.pagina.value = broken || (paged ? current : "");
+    if (broken) form.elements.tipo.value = "imagem";
+    say("");
+    send.hidden = false;
+    report.showModal();
+  });
+  form.querySelector("[data-close]").addEventListener("click", () => report.close());
+  form.elements.tipo.addEventListener("change", (e) => { form.elements.detalhe.required = e.target.value === "outro"; });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    send.disabled = true;
+    try {
+      const res = await fetch(form.getAttribute("action"), { method: "POST", body: new URLSearchParams(new FormData(form)) });
+      if (res.status === 204) {
+        say("Obrigado! A equipe já pode ver o aviso.");
+        send.hidden = true;
+      } else say(res.status === 429 ? "Você enviou muitos avisos na última hora. Tente de novo mais tarde." : "Não foi possível enviar. Recarregue a página e tente de novo.");
+    } catch {
+      say("Não foi possível enviar. Confira a conexão e se você ainda está na sua conta.");
+    }
+    send.disabled = false;
+  });
+}
