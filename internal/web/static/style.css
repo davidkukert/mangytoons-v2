@@ -251,6 +251,10 @@ progress::-moz-progress-bar { background: var(--accent); }
 .lists a:hover .strip img:first-child { flex: 1.6; }
 .lists strong { display: block; font-size: 1.125rem; line-height: 1.25; overflow-wrap: anywhere; }
 .empty { padding: 4rem 0; max-width: 34rem; }
+.join { display: grid; grid-template-columns: 13rem 1fr; gap: 2rem; align-items: center; padding: 2rem 0; }
+.join h1 { font-size: 1.75rem; }
+.join .actions { margin-top: 1.5rem; }
+@media (max-width: 600px) { .join { grid-template-columns: 1fr; padding: 0; gap: 1.25rem; } .join .cover { max-width: 9rem; } }
 .empty h1 { font-size: 1.75rem; }
 .empty { position: relative; isolation: isolate; }
 .empty::before { content: ""; position: absolute; inset: -2.25rem -8rem; z-index: -1; color: var(--line); background: var(--rays); mask: radial-gradient(closest-side, #0000 45%, #000 75%, #0000); }

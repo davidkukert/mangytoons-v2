@@ -195,7 +195,8 @@ func TestVisibility(t *testing.T) {
 	s.work("Oculta", map[string]any{"published": false})
 	s.api("editor", "PUT", "/capitulos/"+s.chapter(w, "4", 0, nil), map[string]any{"number": "4", "publishedAt": past()}, 400) // sem páginas
 
-	s.get("", "/obras/mare-alta/1", 200)
+	s.login("ana")
+	s.get("ana", "/obras/mare-alta/1", 200)
 	s.get("", "/obras/mare-alta/2.5", 404)
 	s.get("", "/obras/mare-alta/3", 404)
 	s.get("editor", "/obras/oculta", 404)
@@ -213,8 +214,35 @@ func TestVisibility(t *testing.T) {
 	s.get("", "/obras/mare-alta/2.5", 200) // o agendado entrou sozinho
 
 	s.api("editor", "PUT", "/obras/"+w, map[string]any{"title": "Maré Alta", "slug": "mare-alta", "kind": "manhwa", "status": "andamento", "direction": "vertical", "adult": true, "published": true}, 200)
-	if page := s.get("", "/obras/mare-alta/1", 200); strings.Contains(page, "/media/paginas/") {
+	if page := s.get("ana", "/obras/mare-alta/1", 200); strings.Contains(page, "/media/paginas/") {
 		t.Error("obra adulta abriu sem confirmação")
+	}
+}
+
+func TestReadingNeedsAccount(t *testing.T) {
+	s := open(t)
+	s.login("editor", permEdit)
+	s.login("ana")
+	w := s.work("Obra", nil)
+	c := s.chapter(w, "1", 2, past())
+	s.form("ana", "/conta", 303, "apelido", "Ana")
+	s.form("ana", "/comentarios/"+c, 303, "texto", "que final")
+
+	page := s.get("", "/obras/obra/1?p=2", 200)
+	if strings.Contains(page, "/media/paginas/") || strings.Contains(page, "que final") {
+		t.Error("o visitante recebeu o capítulo")
+	}
+	if !strings.Contains(page, `href="/entrar?volta=%2fobras%2fobra%2f1%3fp%3d2"`) {
+		t.Error("o convite não volta para a página:", page)
+	}
+	if page = s.get("ana", "/obras/obra/1", 200); strings.Count(page, "/media/paginas/") != 2 || !strings.Contains(page, "que final") {
+		t.Error("quem tem conta não recebeu o capítulo")
+	}
+	s.get("", "/obras/obra", 200) // a obra continua aberta
+	s.get("", "/obras/obra/9", 404)
+	s.form("", "/leitura", 204, "capitulo", c, "fim", "0")
+	if n := s.text(`SELECT count(*)::text FROM chapter_reads`); n != "0" {
+		t.Error("contou a leitura de um visitante")
 	}
 }
 
@@ -267,7 +295,7 @@ func TestMarkers(t *testing.T) {
 	w := s.work("Obra", nil)
 	c := s.chapter(w, "1", 1, past())
 	for _, path := range []string{"/obras/obra", "/obras/obra/1"} {
-		if page := s.get("", path, 200); strings.Contains(page, `class="tag`) {
+		if page := s.get("editor", path, 200); strings.Contains(page, `class="tag`) {
 			t.Error(path, "marcou um capítulo sem grupo nem IA")
 		}
 	}
@@ -276,7 +304,7 @@ func TestMarkers(t *testing.T) {
 		t.Error("o painel não guardou a marca de IA:", ai)
 	}
 	for _, path := range []string{"/obras/obra", "/obras/obra/1"} {
-		if page := s.get("", path, 200); !strings.Contains(page, `class="tag" href="/grupos/lua"`) || !strings.Contains(page, `class="tag ai"`) {
+		if page := s.get("editor", path, 200); !strings.Contains(page, `class="tag" href="/grupos/lua"`) || !strings.Contains(page, `class="tag ai"`) {
 			t.Error(path, "não mostra os marcadores")
 		}
 	}
@@ -366,7 +394,7 @@ func TestReads(t *testing.T) {
 	draft := s.chapter(s.work("Rascunho", nil), "1", 1, nil)
 	count := func(chapter, finish string, code int) {
 		t.Helper()
-		s.form("", "/leitura", code, "capitulo", chapter, "fim", finish)
+		s.form("editor", "/leitura", code, "capitulo", chapter, "fim", finish)
 	}
 	for i, c := range chapters[:4] {
 		for range i + 1 {
@@ -675,8 +703,9 @@ func TestSimilar(t *testing.T) {
 			t.Errorf("%s como %q: %q, esperado %q", path, who, got, want)
 		}
 	}
+	s.login("bia")
 	check("", "/obras/base", "mesma-autora rara comum")
-	check("", "/obras/base/1", "mesma-autora rara comum")
+	check("bia", "/obras/base/1", "mesma-autora rara comum")
 	check("", "/obras/adulta-tambem", "adulta mesma-autora base") // no empate, a mais recente
 	check("", "/obras/nada-em-comum", "")
 	s.login("ana")
@@ -692,7 +721,7 @@ func TestSimilar(t *testing.T) {
 	}
 	check("", "/obras/nada-em-comum", "rara")
 	s.chapter(s.text(`SELECT id::text FROM works WHERE slug = 'base'`), "2", 1, past())
-	check("", "/obras/base/1", "") // ainda há o próximo capítulo
+	check("bia", "/obras/base/1", "") // ainda há o próximo capítulo
 }
 
 func TestStats(t *testing.T) {
@@ -904,7 +933,7 @@ func TestSocial(t *testing.T) {
 	if n := s.text(`SELECT count(*)::text FROM comments WHERE parent_id = $1`, first); n != "2" {
 		t.Error("respostas na conversa:", n)
 	}
-	page := s.get("", "/obras/obra/1", 200)
+	page := s.get("ana", "/obras/obra/1", 200)
 	if strings.Contains(page, "<img src=x>") || !strings.Contains(page, "&lt;img src=x&gt;") {
 		t.Error("o comentário não foi escapado")
 	}
@@ -923,7 +952,7 @@ func TestSocial(t *testing.T) {
 	if q := s.api("mod", "GET", "/denuncias", nil, 200)["queue"].([]any); len(q) != 0 {
 		t.Error(q)
 	}
-	s.get("", "/obras/obra/1", 200)
+	s.get("ana", "/obras/obra/1", 200)
 
 	private := s.form("ana", "/listas", 303, "titulo", "Minha").Header().Get("Location")
 	s.get("bia", private, 404)

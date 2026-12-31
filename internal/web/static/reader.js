@@ -1,7 +1,7 @@
-// Leitura em rolagem ou página a página, com o progresso guardado para quem entrou.
+// Leitura em rolagem ou página a página, com o progresso guardado na conta.
 const reader = document.querySelector(".reader");
 const pages = [...reader.querySelectorAll(".pages img")];
-const { chapter, direction, track, next, prev } = reader.dataset;
+const { chapter, direction, next, prev } = reader.dataset;
 const count = reader.querySelector(".count");
 const meter = reader.querySelector(".meter i");
 const modeButton = reader.querySelector("[data-mode]");
@@ -14,7 +14,7 @@ let timer;
 
 const save = () => {
   clearTimeout(timer);
-  if (!track || sent === current) return;
+  if (sent === current) return;
   sent = current;
   fetch("/progresso", { method: "POST", keepalive: true, body: new URLSearchParams({ capitulo: chapter, pagina: current }) }).catch(() => { sent = 0; });
 };

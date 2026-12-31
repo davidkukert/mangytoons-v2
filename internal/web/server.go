@@ -326,7 +326,7 @@ func (s *Server) login(v *visit) error {
 	to, state, nonce, pkce, err := s.auth.Start()
 	if err != nil {
 		slog.Error("login indisponível", "erro", err)
-		return problem{http.StatusServiceUnavailable, "O login está fora do ar agora. Você ainda pode ler sem entrar."}
+		return problem{http.StatusServiceUnavailable, "O login está fora do ar agora. Tente de novo em alguns instantes."}
 	}
 	saved := url.Values{"state": {state}, "nonce": {nonce}, "pkce": {pkce}, "volta": {local(v.r.FormValue("volta"))}}
 	s.setCookie(v, "login", saved.Encode(), time.Hour)

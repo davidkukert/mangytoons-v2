@@ -4,7 +4,7 @@ Site para ler mangás, manhwas, manhuas e webtoons, com painel para publicar. Ro
 
 ## O que já faz
 
-- **Leitura** em rolagem ou página a página, no sentido de cada obra, com início, catálogo, busca e filtros.
+- **Leitura** em rolagem ou página a página, no sentido de cada obra, só para quem entrou na conta. Início, catálogo, busca, filtros e a página da obra são abertos a todos.
 - **Biblioteca, progresso e histórico:** a pessoa volta na página em que parou ou segue para o próximo capítulo, e vê tudo o que já abriu.
 - **Notas** de 1 a 5 estrelas, de quem abriu pelo menos um capítulo. A média aparece a partir de 5 notas.
 - **Obras parecidas** no fim da página da obra e do último capítulo, por gênero, autor e leitores em comum.
@@ -45,7 +45,7 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
      -redirect https://mangytoons.com/entrar/retorno -logout-redirect https://mangytoons.com/
    ```
 
-2. **Imagens.** No Cloudflare R2, crie um bucket e ligue a ele um domínio, como `img.mangytoons.com`, em **Settings, Custom Domains**. Crie um token de API com leitura e escrita só nesse bucket. Quem tem o endereço de uma imagem consegue abri-la; os nomes são aleatórios, então as páginas de um rascunho não são encontradas por tentativa.
+2. **Imagens.** No Cloudflare R2, crie um bucket e ligue a ele um domínio, como `img.mangytoons.com`, em **Settings, Custom Domains**. Crie um token de API com leitura e escrita só nesse bucket. Quem tem o endereço de uma imagem consegue abri-la, mesmo sem conta; os nomes são aleatórios, então as páginas de um rascunho não são encontradas por tentativa.
 
 3. **Banco.** No Tifaploy, em **Bancos**, crie um PostgreSQL.
 
@@ -79,7 +79,7 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
 **Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
 
-**Contagem de leituras.** Vale para todos, com ou sem conta. O banco guarda só totais por capítulo e dia, sem IP nem código de visitante, e é o navegador que evita contar duas vezes no mesmo dia. Por isso o número é uma estimativa.
+**Contagem de leituras.** O banco guarda só totais por capítulo e dia, sem dizer quem leu, e é o navegador que evita contar duas vezes no mesmo dia. Por isso o número é uma estimativa.
 
 **Avisos no celular.** Usam o serviço de push de cada navegador, sem cadastro nem custo. A chave que identifica o site é criada na primeira vez e fica no banco: se ela se perder, todos precisam ligar os avisos de novo. O servidor precisa de saída para `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` e `*.notify.windows.com`.
 
