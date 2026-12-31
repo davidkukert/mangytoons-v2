@@ -15,10 +15,12 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -61,6 +63,9 @@ func New(ctx context.Context, st *store.Store, site string) (*Sender, error) {
 	}}, nil
 }
 
+// Versões novas do Chrome usam um endereço numerado do Google, como jmt17.google.com.
+var google = regexp.MustCompile(`^jmt\d{1,3}\.google\.com$`)
+
 // Allowed diz se o endereço é de um serviço de push conhecido. Ele vem do navegador, e o servidor não pode
 // ser levado a chamar um endereço qualquer.
 func Allowed(endpoint string) bool {
@@ -69,7 +74,7 @@ func Allowed(endpoint string) bool {
 		return false
 	}
 	host := u.Hostname()
-	return host == "fcm.googleapis.com" || host == "updates.push.services.mozilla.com" ||
+	return host == "fcm.googleapis.com" || google.MatchString(host) || host == "updates.push.services.mozilla.com" ||
 		strings.HasSuffix(host, ".push.apple.com") || strings.HasSuffix(host, ".notify.windows.com")
 }
 
@@ -126,6 +131,15 @@ func (s *Sender) Once(ctx context.Context) error {
 	}
 }
 
+// ErrGone quer dizer que o navegador desligou os avisos e o aparelho saiu da lista.
+var ErrGone = errors.New("aparelho desligado")
+
+// Test manda na hora um aviso de teste, sem passar pela fila.
+func (s *Sender) Test(ctx context.Context, d *store.Device) error {
+	payload, _ := json.Marshal(map[string]string{"title": "Aviso de teste", "body": "Os avisos do Mangytoons chegam neste aparelho.", "url": "/avisos"})
+	return s.deliver(ctx, store.Push{Payload: string(payload), Device: d.ID, Endpoint: d.Endpoint, P256dh: d.P256dh, Auth: d.Auth})
+}
+
 // deliver conclui o envio ou devolve o erro. Só as falhas passageiras continuam na fila.
 func (s *Sender) deliver(ctx context.Context, p store.Push) error {
 	req, err := s.request(ctx, p)
@@ -143,9 +157,13 @@ func (s *Sender) deliver(ctx context.Context, p store.Push) error {
 	res.Body.Close()
 	switch code := res.StatusCode; {
 	case code < 300:
+		slog.Info("aviso entregue ao serviço", "serviço", req.URL.Host)
 		return s.store.DonePush(ctx, p.ID)
-	case code == http.StatusNotFound || code == http.StatusGone: // a pessoa desligou no navegador
-		return s.store.DropDevice(ctx, p.Device)
+	case code == http.StatusNotFound || code == http.StatusGone:
+		if err := s.store.DropDevice(ctx, p.Device); err != nil {
+			return err
+		}
+		return ErrGone
 	case code == http.StatusTooManyRequests || code >= 500:
 	default:
 		if err := s.store.DonePush(ctx, p.ID); err != nil {
@@ -178,6 +196,7 @@ func (s *Sender) request(ctx context.Context, p store.Push) (*http.Request, erro
 	req.Header.Set("Content-Encoding", "aes128gcm")
 	req.Header.Set("Content-Type", "application/octet-stream")
 	req.Header.Set("TTL", "86400")
+	req.Header.Set("Urgency", "high") // sem isto, um celular parado pode segurar o aviso por horas
 	return req, nil
 }
 

@@ -2,7 +2,7 @@
 <section class="phone" data-key="{{.Data.Key}}"{{if .Data.Device.ID}} data-on="1"{{end}} hidden>
 <div><strong>Avisos neste aparelho</strong><p data-text>Eles chegam mesmo com o site fechado.</p></div>
 <button class="button small" type="button" data-start hidden>Receber avisos</button>
-<form hidden><label class="check"><input type="checkbox" name="capitulos" value="1"{{if .Data.Device.Chapters}} checked{{end}}>Capítulos novos</label><label class="check"><input type="checkbox" name="respostas" value="1"{{if .Data.Device.Replies}} checked{{end}}>Respostas</label><button class="link" type="button" data-stop>Desligar</button></form>
+<form hidden><label class="check"><input type="checkbox" name="capitulos" value="1"{{if .Data.Device.Chapters}} checked{{end}}>Capítulos novos</label><label class="check"><input type="checkbox" name="respostas" value="1"{{if .Data.Device.Replies}} checked{{end}}>Respostas</label><button class="link" type="button" data-test>Enviar um teste</button><button class="link" type="button" data-stop>Desligar</button></form>
 </section>
 {{if .Data.Notices}}<ul class="updates notices">{{range $i, $n := .Data.Notices}}
 <li{{if .New}} class="new"{{end}}><a class="what" href="/obras/{{.Slug}}/{{.Number}}{{with .Comment}}#c-{{.}}{{end}}">{{template "cover" (dict "cover" .Cover "title" .Title "sizes" "64px" "lazy" (gt $i 7))}}<span>

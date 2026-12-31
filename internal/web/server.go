@@ -129,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 		"GET /historico":                   s.signedIn(s.history),
 		"GET /avisos":                      s.signedIn(s.notices),
 		"POST /aparelho":                   s.signedIn(s.saveDevice),
+		"POST /aparelho/teste":             s.signedIn(s.testDevice),
 		"POST /aparelho/parar":             s.signedIn(s.dropDevice),
 		"POST /historico/apagar":           s.signedIn(s.forgetHistory),
 		"POST /historico/{chapter}/apagar": s.signedIn(s.forgetHistory),

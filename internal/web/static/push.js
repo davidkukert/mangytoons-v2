@@ -17,7 +17,7 @@ const blocked = () => show("", "O navegador está bloqueando os avisos deste sit
 
 const post = async (path, data) => {
   const res = await fetch(path, { method: "POST", body: new URLSearchParams(data) });
-  if (!res.ok || res.redirected) throw new Error(res.status);
+  if (!res.ok || res.redirected) throw Object.assign(new Error(), { status: res.status });
 };
 const save = (sub) => {
   const { endpoint, keys } = sub.toJSON();
@@ -48,12 +48,19 @@ const turnOff = async () => {
 };
 const busy = (work, failure) => async () => {
   start.disabled = true;
-  try { await work(); } catch { text.textContent = failure; }
+  try { await work(); } catch (e) { text.textContent = e.status === 400 ? "O site ainda não conhece o serviço de avisos deste navegador. Conte para a equipe qual navegador você usa." : failure; }
   start.disabled = false;
 };
 
 start.addEventListener("click", busy(turnOn, "Não foi possível ligar os avisos agora. Tente de novo."));
 choices.querySelector("[data-stop]").addEventListener("click", busy(turnOff, "Não foi possível desligar agora. Tente de novo."));
+choices.querySelector("[data-test]").addEventListener("click", busy(async () => {
+  try { await post("/aparelho/teste", {}); } catch (e) {
+    if (e.status !== 410) throw e;
+    return show("off", "Os avisos deste aparelho foram desligados. Ligue de novo.");
+  }
+  text.textContent = "Teste enviado. Se não aparecer em um minuto, libere as notificações do navegador, ou do Mangytoons instalado, nas configurações do aparelho.";
+}, "O teste não saiu. Desligue os avisos, ligue de novo e repita o teste."));
 choices.addEventListener("change", busy(async () => {
   const sub = await current();
   if (!sub) return off();

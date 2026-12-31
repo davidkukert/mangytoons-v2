@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/xml"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -321,6 +322,9 @@ func (s *Server) deviceID(v *visit) string {
 func (s *Server) saveDevice(v *visit) error {
 	d := store.Device{ID: s.deviceID(v), Endpoint: v.r.FormValue("endereco"), Chapters: v.r.FormValue("capitulos") == "1", Replies: v.r.FormValue("respostas") == "1"}
 	if !push.Allowed(d.Endpoint) {
+		if u, err := url.Parse(d.Endpoint); err == nil {
+			slog.Warn("serviço de avisos desconhecido", "serviço", cut(u.Hostname(), 100))
+		}
 		return problem{http.StatusBadRequest, "Este navegador usa um serviço de avisos que o site não conhece."}
 	}
 	var err error
@@ -332,6 +336,22 @@ func (s *Server) saveDevice(v *visit) error {
 		return err
 	}
 	s.setCookie(v, "aparelho", id, deviceTTL)
+	v.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) testDevice(v *visit) error {
+	d, err := s.store.Device(v.r.Context(), v.user.UserID, s.deviceID(v))
+	if err == nil {
+		err = s.push.Test(v.r.Context(), d)
+	}
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, push.ErrGone) {
+		return problem{http.StatusGone, "Os avisos deste aparelho foram desligados. Ligue de novo."}
+	}
+	if err != nil {
+		slog.Warn("aviso de teste não entregue", "erro", err)
+		return problem{http.StatusBadGateway, "O serviço de avisos do navegador recusou o envio."}
+	}
 	v.WriteHeader(http.StatusNoContent)
 	return nil
 }
