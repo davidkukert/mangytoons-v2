@@ -1,5 +1,5 @@
-{{define "main"}}{{$w := .Data.Work}}<div class="wrap narrow"><div class="join">{{template "cover" (dict "cover" $w.Cover "title" $w.Title "sizes" "(max-width: 600px) 46vw, 230px")}}
+{{define "main"}}{{$w := .Data.Work}}<div class="wrap join">{{template "cover" (dict "cover" $w.Cover "title" $w.Title "sizes" "160px")}}
 <div><p class="soft">{{$w.Title}}, capítulo {{.Data.Number}}</p>
 <h1>Entre na sua conta para ler</h1>
 <p>Os capítulos são só para quem tem conta no Mangytoons. Se você ainda não tem, crie a sua na próxima tela. Depois de entrar, você volta para este capítulo.</p>
-<div class="actions"><a class="button" href="/entrar?volta={{.Path}}">Entrar ou criar conta</a><a class="button quiet" href="/obras/{{$w.Slug}}">Voltar à obra</a></div></div></div></div>{{end}}
+<div class="actions"><a class="button" href="/entrar?volta={{.Path}}">Entrar ou criar conta</a><a class="button quiet" href="/obras/{{$w.Slug}}">Voltar à obra</a></div></div></div>{{end}}
