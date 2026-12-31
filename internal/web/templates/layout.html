@@ -25,7 +25,6 @@
   <a class="brand" href="/"><img src="{{asset "favicon.svg"}}" alt="" width="34" height="34"><span>Mangytoons</span></a>
   <form class="search" action="/catalogo" role="search">{{template "icon" "search"}}<input type="search" name="q" placeholder="Buscar obra ou autor" aria-label="Buscar obra ou autor" maxlength="100"></form>
   {{if .User}}
-  <a class="bell" href="/avisos" aria-label="Avisos{{if .Notices}}, {{plural .Notices "novo" "novos"}}{{end}}"{{if eq .Section "notices"}} aria-current="page"{{end}}>{{template "icon" "bell"}}{{if .Notices}}<b>{{if gt .Notices 9}}9+{{else}}{{.Notices}}{{end}}</b>{{end}}</a>
   <details class="menu">
     <summary>{{if .User.Nick}}{{.User.Nick}}{{else}}Conta{{end}}</summary>
     <div>
@@ -42,6 +41,7 @@
   <a href="/catalogo"{{if eq .Section "catalog"}} aria-current="page"{{end}}>{{template "icon" "grid"}}Catálogo</a>
   <a href="/listas"{{if eq .Section "lists"}} aria-current="page"{{end}}>{{template "icon" "stack"}}Listas</a>
   <a href="/biblioteca"{{if eq .Section "library"}} aria-current="page"{{end}}>{{template "icon" "bookmark"}}Biblioteca</a>
+  <a class="bell" href="/avisos" aria-label="Avisos{{if .Notices}}, {{plural .Notices "novo" "novos"}}{{end}}"{{if eq .Section "notices"}} aria-current="page"{{end}}>{{template "icon" "bell"}}Avisos{{if .Notices}}<b>{{if gt .Notices 9}}9+{{else}}{{.Notices}}{{end}}</b>{{end}}</a>
   <a href="/historico"{{if eq .Section "history"}} aria-current="page"{{end}}>{{template "icon" "clock"}}Histórico</a>
 </nav>
 <main id="conteudo">{{template "main" .}}</main>
