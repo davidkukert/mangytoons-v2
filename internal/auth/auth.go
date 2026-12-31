@@ -32,6 +32,8 @@ type Auth struct {
 
 	mu     sync.Mutex
 	remote *remote
+	down   error // última falha ao conectar
+	downAt time.Time
 }
 
 // remote só existe depois que o Tifaages responde; até lá o site funciona sem login.
@@ -73,10 +75,14 @@ func (a *Auth) connect() (*remote, error) {
 	if a.remote != nil {
 		return a.remote, nil
 	}
+	if a.down != nil && time.Since(a.downAt) < 10*time.Second {
+		return nil, a.down // sem isto, cada pessoa esperaria a sua vez de tentar
+	}
 	// O provider guarda este contexto para buscar as chaves depois, por isso ele não é o da requisição.
 	p, err := oidc.NewProvider(client(context.Background()), a.cfg.Issuer)
 	if err != nil {
-		return nil, fmt.Errorf("Tifaages indisponível: %w", err)
+		a.down, a.downAt = fmt.Errorf("Tifaages indisponível: %w", err), time.Now()
+		return nil, a.down
 	}
 	var extra struct {
 		EndSession string `json:"end_session_endpoint"`
@@ -125,7 +131,8 @@ func (a *Auth) Finish(ctx context.Context, code, nonce, pkce string) (*Identity,
 	return out, nil
 }
 
-// Renew troca o refresh token e relê as permissões. Devolve ErrEnded quando não há mais acesso.
+// Renew troca o refresh token e relê as permissões. Devolve ErrEnded quando não há mais acesso. Se a falha vier
+// depois da troca, a identidade volta junto com o erro, só com o refresh token novo.
 func (a *Auth) Renew(ctx context.Context, refresh []byte) (*Identity, error) {
 	r, err := a.connect()
 	if err != nil {
@@ -144,7 +151,11 @@ func (a *Auth) Renew(ctx context.Context, refresh []byte) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	return a.identity(ctx, r, token, "")
+	id, err := a.identity(ctx, r, token, "")
+	if err != nil {
+		return &Identity{Refresh: a.encrypt(token.RefreshToken)}, err
+	}
+	return id, nil
 }
 
 func (a *Auth) identity(ctx context.Context, r *remote, token *oauth2.Token, subject string) (*Identity, error) {

@@ -30,7 +30,9 @@ Crie papéis com estas permissões no painel do Tifaages:
 | `catalogo:editar` | Obras, capítulos e grupos |
 | `comentarios:moderar` | Denúncias, comentários, listas públicas e suspensões |
 
-A equipe de um grupo não precisa de papel: quem edita o catálogo adiciona a pessoa pelo e-mail, em **Grupos**, depois que ela entrou no site uma vez. Uma mudança de papel no Tifaages chega ao painel em até 10 minutos.
+A equipe de um grupo não precisa de papel: quem edita o catálogo adiciona a pessoa pelo e-mail, em **Grupos**, depois que ela entrou no site uma vez. Uma mudança de papel no Tifaages chega ao painel em até 10 minutos. No site, uma conta bloqueada lá sai na visita seguinte à conferência, feita de hora em hora.
+
+Quem está com a conta suspensa pela moderação não comenta, não muda o apelido e tem as listas públicas ocultas. Apagar os dados e voltar não tira a suspensão: o banco guarda um resumo do login, sem nome nem e-mail.
 
 ## Colocar em produção
 
@@ -73,19 +75,21 @@ O Tifaages já deve estar no ar. Abaixo, `mangytoons.com` é o domínio do site.
 
 **Sem R2:** defina `MEDIA_DIR=/dados` no lugar de `MEDIA_URL` e das variáveis `S3_`, com um volume em `/dados`. As imagens passam pela VPS, entram no backup do Tifaploy, e o app para por alguns segundos a cada deploy. A pasta precisa aceitar escrita do usuário 65532.
 
-**Formato das imagens.** Tudo o que entra em JPEG ou PNG vira WebP, na menor versão sem diferença visível para o original; a em preto e branco costuma ficar idêntica. Um WebP só é refeito se encolher pelo menos um quarto. O arquivo original não é guardado. A conversão é feita uma por vez e, com páginas comuns, usa cerca de 500 MB de memória por alguns segundos; no limite de 35 megapixels, perto de 1 GB. Deixe essa folga se limitar a memória do app no Tifaploy.
+**Formato das imagens.** Tudo o que entra em JPEG ou PNG vira WebP, na menor versão sem diferença visível para o original; a em preto e branco costuma ficar idêntica. Um WebP só é refeito se encolher pelo menos um quarto. O arquivo original não é guardado. Os metadados, como autor e local, saem. A conversão é feita uma por vez e, com páginas comuns, usa cerca de 500 MB de memória por alguns segundos; no limite de 24 megapixels, ou de 12 quando a imagem tem 16 bits por cor, perto de 1 GB. Acima de 8 megapixels não há compressão sem perda, e a transparência vira fundo branco. Deixe essa folga se limitar a memória do app no Tifaploy.
 
 **Envio em massa.** O navegador abre o arquivo e manda uma página por vez, então o limite de tamanho do Cloudflare não pesa e nada é descompactado na VPS. Em troca, a aba precisa ficar aberta até o fim. Se o envio parar, escolha o mesmo arquivo de novo, no mesmo navegador: o que já entrou é pulado e o capítulo incompleto é refeito. `.rar`, `.7z` e `.tar` vão até 1 GB; `.zip` e `.cbz` não têm limite próprio.
 
 **Importação.** Usa a API do [MangaDex](https://api.mangadex.org/docs/), sem cadastro. Eles exigem crédito, que o site mostra na página da obra, e proíbem o uso em site com anúncios ou serviço pago. Antes de ter um dos dois, troque a fonte em `internal/source`.
 
-**Contagem de leituras.** O banco guarda só totais por capítulo e dia, sem dizer quem leu, e é o navegador que evita contar duas vezes no mesmo dia. Por isso o número é uma estimativa.
+**Contagem de leituras.** Cada pessoa conta uma vez por dia em cada capítulo. Para isso, o banco marca quem já contou no dia e apaga a marca depois que ele termina; o que fica são totais por capítulo e dia, sem dizer quem leu.
 
 **Avisos no celular.** Usam o serviço de push de cada navegador, sem cadastro nem custo. A chave que identifica o site é criada na primeira vez e fica no banco: se ela se perder, todos precisam ligar os avisos de novo. O servidor precisa de saída para `fcm.googleapis.com`, `jmt17.google.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` e `*.notify.windows.com`.
 
 **Tradução dos títulos e das sinopses (opcional).** Na importação, o título é traduzido e o original vira o primeiro dos outros títulos. O endereço da obra continua com o original. Muitas obras do MangaDex já têm sinopse em português. As outras são traduzidas pelo [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) do Cloudflare, na mesma conta do R2. A cota grátis, de 10 mil neurônios por dia, dá para centenas de obras. Passando dela, o plano grátis do Workers recusa até o dia seguinte; o plano pago cobra US$ 0,011 a cada mil neurônios.
 
 No painel do Cloudflare, abra **Workers AI**, **Use REST API**, **Create a Workers AI API Token**, e ponha o token no app como `CLOUDFLARE_AI_TOKEN`. Se as imagens não estiverem no R2, defina também `CLOUDFLARE_ACCOUNT_ID`.
+
+**Limites.** Cada conta abre até 300 capítulos por hora, faz até 20 denúncias por hora e envia até 10 avisos de teste a cada 10 minutos. Quem edita o catálogo não tem o limite de capítulos. A conta fica na memória e recomeça a cada deploy.
 
 **Backup.** O do Tifaploy copia o banco. As imagens ficam só no R2.
 

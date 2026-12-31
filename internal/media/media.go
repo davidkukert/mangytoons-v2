@@ -30,7 +30,7 @@ import (
 const (
 	MaxBytes  = 20 << 20
 	maxSide   = 30_000
-	maxPixels = 35_000_000 // cada megapixel custa uns 30 MB de memória na conversão
+	maxPixels = 24_000_000 // uma tira de 800 x 30.000 pixels
 	forever   = "public, max-age=31536000, immutable"
 )
 
@@ -121,12 +121,7 @@ func SavePage(ctx context.Context, s Storage, body []byte) ([]Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	release, err := acquire(ctx)
-	if err != nil {
-		return nil, err
-	}
-	pages, files, err := optimize(body, format)
-	release()
+	pages, files, err := convert(ctx, body, format)
 	if err != nil {
 		return nil, err
 	}
@@ -143,6 +138,16 @@ func SavePage(ctx context.Context, s Storage, body []byte) ([]Page, error) {
 		}
 	}
 	return pages, nil
+}
+
+// convert espera a vez e a devolve mesmo que o conversor quebre.
+func convert(ctx context.Context, body []byte, format string) ([]Page, [][]byte, error) {
+	release, err := acquire(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer release()
+	return optimize(body, format)
 }
 
 // Larguras geradas para cada capa.
@@ -201,13 +206,20 @@ func covers(ctx context.Context, body []byte, format string) ([][]byte, error) {
 	return files, nil
 }
 
+// heavy diz se a imagem tem 16 bits por cor, que ocupam o dobro da memória ao abrir.
+func heavy(m color.Model) bool {
+	return m == color.RGBA64Model || m == color.NRGBA64Model || m == color.Gray16Model
+}
+
 func check(body []byte) (image.Config, string, error) {
 	c, format, err := image.DecodeConfig(bytes.NewReader(body))
 	switch {
 	case err != nil:
 		return c, "", ErrImage("envie uma imagem JPEG, PNG ou WebP")
 	case c.Width < 1 || c.Height < 1 || c.Width > maxSide || c.Height > maxSide || c.Width*c.Height > maxPixels:
-		return c, "", ErrImage("a imagem é grande demais; o limite é de 35 megapixels")
+		return c, "", ErrImage("a imagem é grande demais; o limite é de 24 megapixels")
+	case heavy(c.ColorModel) && c.Width*c.Height > maxPixels/2:
+		return c, "", ErrImage("a imagem é grande demais para 16 bits por cor; salve em 8 bits")
 	}
 	if c.Width > webpSide {
 		return c, "", ErrImage("a imagem é larga demais; o limite é de 16383 pixels de largura")

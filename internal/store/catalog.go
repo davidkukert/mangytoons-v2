@@ -114,7 +114,8 @@ func (s *Store) Imported(ctx context.Context, ids []string) (map[string]string, 
 }
 
 // SaveWork cria a obra quando w.ID está vazio. A capa muda só por SetCover, e a origem não muda depois.
-func (s *Store) SaveWork(ctx context.Context, w Work) (id string, err error) {
+// groups são os que podem publicar nela; nil deixa como está.
+func (s *Store) SaveWork(ctx context.Context, w Work, groups []string) (id string, err error) {
 	if w.AltTitles == nil {
 		w.AltTitles = []string{}
 	}
@@ -146,7 +147,14 @@ func (s *Store) SaveWork(ctx context.Context, w Work) (id string, err error) {
 				return err
 			}
 		}
-		return nil
+		if groups == nil {
+			return nil
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM group_works WHERE work_id = $1`, id); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO group_works (work_id, group_id) SELECT DISTINCT $1::uuid, unnest($2::uuid[])`, id, groups)
+		return err
 	})
 	return id, clean(err)
 }
@@ -154,6 +162,9 @@ func (s *Store) SaveWork(ctx context.Context, w Work) (id string, err error) {
 func (s *Store) SetCover(ctx context.Context, id, cover string) error {
 	return clean(pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := trashCover(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM trash WHERE key = ANY($1)`, coverKeys(cover)); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE works SET cover = $2, updated_at = now() WHERE id = $1`, id, cover)
@@ -176,12 +187,15 @@ func trashCover(ctx context.Context, tx pgx.Tx, id string) error {
 	if err := tx.QueryRow(ctx, `SELECT cover FROM works WHERE id = $1 FOR UPDATE`, id).Scan(&old); err != nil || old == "" {
 		return err
 	}
+	_, err := tx.Exec(ctx, `INSERT INTO trash (key) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING`, coverKeys(old))
+	return err
+}
+
+func coverKeys(cover string) (keys []string) {
 	for _, width := range media.CoverWidths {
-		if _, err := tx.Exec(ctx, `INSERT INTO trash (key) VALUES ($1) ON CONFLICT DO NOTHING`, media.CoverKey(old, width)); err != nil {
-			return err
-		}
+		keys = append(keys, media.CoverKey(cover, width))
 	}
-	return nil
+	return keys
 }
 
 type Genre struct {
@@ -217,7 +231,7 @@ func (s *Store) PublicChapters(ctx context.Context, workID, userID string) ([]Ch
 }
 
 const chapterFrom = `SELECT c.id::text, c.work_id::text, c.group_id::text, g.name AS group_name, g.slug AS group_slug, trim_scale(c.number)::text AS number, c.title, c.ai, c.published_at,
-	(SELECT count(*)::int FROM pages WHERE chapter_id = c.id) AS pages, false AS read
+	c.page_count AS pages, false AS read
 	FROM chapters c LEFT JOIN groups g ON g.id = c.group_id `
 
 func (s *Store) Chapters(ctx context.Context, workID string) ([]Chapter, error) {
@@ -271,14 +285,16 @@ func (s *Store) Pages(ctx context.Context, chapterID string) ([]Page, error) {
 	return list[Page](ctx, s, `SELECT id::text, key, width, height FROM pages WHERE chapter_id = $1 ORDER BY position`, chapterID)
 }
 
-// AddPages põe as páginas no fim do capítulo.
+// AddPages põe as páginas no fim do capítulo e tira os arquivos delas da fila de remoção.
 func (s *Store) AddPages(ctx context.Context, chapterID string, pages []media.Page) ([]Page, error) {
 	out := make([]Page, len(pages))
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM chapters WHERE id = $1 FOR UPDATE`, chapterID); err != nil {
 			return err
 		}
+		keys := make([]string, len(pages))
 		for i, p := range pages {
+			keys[i] = p.Key
 			out[i] = Page{Key: p.Key, Width: p.Width, Height: p.Height}
 			if err := tx.QueryRow(ctx, `INSERT INTO pages (chapter_id, position, key, width, height)
 				VALUES ($1, (SELECT coalesce(max(position), 0) + 1 FROM pages WHERE chapter_id = $1), $2, $3, $4) RETURNING id::text`,
@@ -286,7 +302,8 @@ func (s *Store) AddPages(ctx context.Context, chapterID string, pages []media.Pa
 				return err
 			}
 		}
-		return nil
+		_, err := tx.Exec(ctx, `DELETE FROM trash WHERE key = ANY($1)`, keys)
+		return err
 	})
 	return out, clean(err)
 }

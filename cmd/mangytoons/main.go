@@ -115,7 +115,9 @@ func serve(ctx context.Context, cfg *config.Config, st *store.Store, files media
 	}
 	stopping, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	return srv.Shutdown(stopping)
+	err = srv.Shutdown(stopping)
+	site.Wait()
+	return err
 }
 
 func healthcheck() error {
