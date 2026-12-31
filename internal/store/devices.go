@@ -73,6 +73,15 @@ type PushEvent struct {
 	Spoiler  bool
 }
 
+// DropForeignDevice desliga o aparelho se ele ainda era de outra pessoa.
+func (s *Store) DropForeignDevice(ctx context.Context, id, subject string) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM devices WHERE id::text = $1 AND user_id <> (SELECT id FROM users WHERE subject = $2)`, id, subject)
+	return clean(err)
+}
+
+// Só recebe avisos quem ainda tem uma sessão aberta em algum lugar.
+const signedDevice = ` AND EXISTS (SELECT 1 FROM sessions WHERE user_id = d.user_id AND expires_at > now())`
+
 // QueuePushes põe na fila o que há de novo. Os capítulos esperam 10 minutos sem outro na mesma obra, para
 // um envio em massa virar um aviso só, mas nunca mais de uma hora. Marcar e pôr na fila é uma transação:
 // com duas versões do site no ar, cada novidade entra uma vez.
@@ -92,12 +101,12 @@ func (s *Store) QueuePushes(ctx context.Context, compose func(PushEvent) string)
 				count(*)::int AS chapters, '' AS comment, '' AS nick, '' AS body, false AS spoiler
 			FROM fresh c JOIN works w ON w.id = c.work_id
 			JOIN library b ON b.work_id = w.id AND NOT b.muted AND c.published_at > greatest(b.added_at, now() - interval '2 days')
-			JOIN devices d ON d.user_id = b.user_id AND d.chapters
+			JOIN devices d ON d.user_id = b.user_id AND d.chapters`+signedDevice+`
 			WHERE NOT EXISTS (SELECT 1 FROM reads WHERE user_id = b.user_id AND chapter_id = c.id) GROUP BY d.id, w.id
 			UNION ALL
 			SELECT d.id::text, w.slug, w.title, w.adult, trim_scale(c.number)::text, '', 0, m.id::text, a.nick, m.body, m.spoiler
 			FROM replies m JOIN devices d ON d.replies AND d.user_id <> m.user_id
-				AND d.user_id IN (m.reply_to, (SELECT user_id FROM comments WHERE id = m.parent_id))
+				AND d.user_id IN (m.reply_to, (SELECT user_id FROM comments WHERE id = m.parent_id))`+signedDevice+`
 			JOIN users a ON a.id = m.user_id JOIN public_chapters c ON c.id = m.chapter_id JOIN works w ON w.id = c.work_id
 			WHERE m.body <> '' AND m.created_at > now() - interval '1 day'`)
 		if err != nil {

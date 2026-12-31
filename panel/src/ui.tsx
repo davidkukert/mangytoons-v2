@@ -1,4 +1,4 @@
-import { type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { Group } from "./api";
 
 // leaving guarda a pergunta feita antes de trocar de tela no meio de um envio longo.
@@ -23,8 +23,12 @@ export function Link({ to, children, className, current }: { to: string; childre
 // useData busca ao abrir a tela e de novo quando a chave muda ou reload é chamado.
 export function useData<T>(load: () => Promise<T>, key = "") {
   const [state, set] = useState<{ key: string; data?: T; error?: string }>({ key });
+  const now = useRef(key);
+  now.current = key;
   const reload = useCallback(async () => {
-    try { set({ key, data: await load() }); } catch (e) { set({ key, error: (e as Error).message }); }
+    let next: typeof state;
+    try { next = { key, data: await load() }; } catch (e) { next = { key, error: (e as Error).message }; }
+    if (now.current === key) set(next); // uma resposta atrasada não troca a tela atual
   }, [key]);
   useEffect(() => { reload(); }, [reload]);
   return { ...(state.key === key ? state : { data: undefined, error: undefined }), reload };

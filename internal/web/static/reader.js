@@ -9,12 +9,13 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 const key = `leitura-${direction}`;
 let paged = (store.get(key) || (direction === "vertical" ? "rolagem" : "paginas")) === "paginas";
 let current = Number(reader.dataset.start);
+let reading = !location.hash; // quem veio por um link de comentário só começa a ler ao voltar às páginas
 let sent = 0;
 let timer;
 
 const save = () => {
   clearTimeout(timer);
-  if (sent === current) return;
+  if (!reading || sent === current) return;
   sent = current;
   fetch("/progresso", { method: "POST", keepalive: true, body: new URLSearchParams({ capitulo: chapter, pagina: current }) }).catch(() => { sent = 0; });
 };
@@ -70,13 +71,14 @@ const apply = () => {
   mark(current);
 };
 modeButton.hidden = count.hidden = false;
-modeButton.addEventListener("click", () => { paged = !paged; store.set(key, paged ? "paginas" : "rolagem"); apply(); });
+modeButton.addEventListener("click", () => { reading = true; count.hidden = false; paged = !paged; store.set(key, paged ? "paginas" : "rolagem"); apply(); });
 
 // Em rolagem, a página atual é a última que cruzou o meio da tela.
 addEventListener("scroll", () => {
   if (paged) return;
   const middle = innerHeight / 2;
   let n = pages.findLastIndex((p) => p.getBoundingClientRect().top < middle) + 1;
+  if (!reading && pages.at(-1).getBoundingClientRect().bottom > middle) { reading = true; count.hidden = false; }
   if (n && n !== current) mark(n);
 }, { passive: true });
 

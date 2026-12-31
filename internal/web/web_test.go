@@ -392,25 +392,41 @@ func TestReads(t *testing.T) {
 		chapters = append(chapters, s.chapter(s.work(fmt.Sprint("Obra ", i), nil), "1", 1, past()))
 	}
 	draft := s.chapter(s.work("Rascunho", nil), "1", 1, nil)
-	count := func(chapter, finish string, code int) {
+	count := func(who, chapter, finish string, code int) {
 		t.Helper()
-		s.form("editor", "/leitura", code, "capitulo", chapter, "fim", finish)
+		s.form(who, "/leitura", code, "capitulo", chapter, "fim", finish)
+	}
+	for n := range 4 {
+		s.login(fmt.Sprint("r", n))
 	}
 	for i, c := range chapters[:4] {
-		for range i + 1 {
-			count(c, "0", 204)
+		for n := range i + 1 {
+			who := fmt.Sprint("r", n)
+			count(who, c, "0", 204)
+			count(who, c, "0", 204) // a mesma pessoa conta uma vez por dia
 		}
 	}
-	count(chapters[0], "1", 204)
-	count(draft, "0", 404)
-	count("nao-e-uuid", "0", 404)
+	count("r0", chapters[0], "1", 204)
+	count("r0", chapters[0], "1", 204)
+	count("r0", draft, "0", 404)
+	count("r0", "nao-e-uuid", "0", 404)
 	if got := s.text(`SELECT reads || '/' || finishes FROM chapter_reads WHERE chapter_id = $1`, chapters[0]); got != "1/1" {
 		t.Error("leituras e completas:", got)
 	}
 	if strings.Contains(s.get("", "/", 200), `class="ranking"`) {
 		t.Error("o ranking apareceu com 4 obras")
 	}
-	count(chapters[4], "0", 204)
+	count("r0", chapters[4], "0", 204)
+	// No dia seguinte a marca some e a pessoa conta de novo.
+	if _, err := s.db.Exec(t.Context(), `UPDATE read_marks SET day = day - 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.st.Cleanup(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.text(`SELECT count(*)::text FROM read_marks`); n != "0" {
+		t.Error("marcas de ontem:", n)
+	}
 	// Fora da semana, a leitura não conta.
 	if _, err := s.db.Exec(t.Context(), `INSERT INTO chapter_reads (chapter_id, day, reads) VALUES ($1, current_date - 9, 100)`, chapters[4]); err != nil {
 		t.Fatal(err)
@@ -698,6 +714,7 @@ func TestRatings(t *testing.T) {
 
 func TestSimilar(t *testing.T) {
 	s := open(t)
+	s.st.SimilarTTL = 0
 	s.login("editor", permEdit)
 	add := func(title string, adult bool, author string, genres ...string) string {
 		w := s.work(title, map[string]any{"adult": adult, "author": author, "genres": genres})
@@ -1001,6 +1018,7 @@ func TestSocial(t *testing.T) {
 
 	s.api("mod", "POST", "/pessoas/"+s.text(`SELECT id::text FROM users WHERE subject = 'bia'`)+"/suspender", nil, 200)
 	s.form("bia", "/comentarios/"+c, 403, "texto", "oi")
+	s.form("bia", "/conta", 403, "apelido", "Outra Bia")
 
 	s.form("ana", "/conta/apagar", 400)
 	s.form("ana", "/conta/apagar", 303, "confirma", "1")
@@ -1026,7 +1044,10 @@ func TestRequests(t *testing.T) {
 	}
 	s.get("", "/entrar", 503) // Tifaages fora do ar
 	s.get("", "/entrar/retorno?code=x&state=", 400)
-	s.get("", "/listas/nao-e-uuid", 404)
+	for _, path := range []string{"/listas/nao-e-uuid", "/listas/%00", "/obras/%00", "/obras/%ff", "/grupos/%00", "/obras/%ff/1"} {
+		s.get("", path, 404)
+	}
+	s.form("ana", "/obra/%00/nota", 403, "nota", "5")
 	var app struct{ Icons []struct{ Src string } }
 	if err := json.Unmarshal([]byte(s.get("", "/app.webmanifest", 200)), &app); err != nil || len(app.Icons) != 3 {
 		t.Fatal("manifesto:", err, app)

@@ -43,7 +43,7 @@ func Load(ctx context.Context, st *store.Store, files media.Storage) error {
 	}
 	for i, w := range works {
 		w.Slug, w.Published = store.Slug(w.Title), true
-		id, err := st.SaveWork(ctx, w.Work)
+		id, err := st.SaveWork(ctx, w.Work, nil)
 		if err != nil {
 			return err
 		}
@@ -74,7 +74,7 @@ func Load(ctx context.Context, st *store.Store, files media.Storage) error {
 				}
 			}
 			for range (i*5+3)%11 + 1 {
-				if err := st.CountRead(ctx, chapter, false); err != nil {
+				if err := st.CountRead(ctx, "", chapter, false); err != nil {
 					return err
 				}
 			}

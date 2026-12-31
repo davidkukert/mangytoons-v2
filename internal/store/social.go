@@ -13,7 +13,8 @@ func (s *Store) SetNick(ctx context.Context, userID, nick string) error {
 }
 
 func (s *Store) SetMuted(ctx context.Context, userID string, muted bool) error {
-	return s.exec(ctx, `UPDATE users SET muted = $2 WHERE id = $1`, userID, muted)
+	return s.exec(ctx, `WITH lifted AS (DELETE FROM suspensions WHERE NOT $2 AND subject_hash = (SELECT sha256(convert_to(subject, 'UTF8')) FROM users WHERE id = $1))
+		UPDATE users SET muted = $2 WHERE id = $1`, userID, muted)
 }
 
 // DeleteUser apaga tudo da pessoa aqui. As respostas de outros aos comentários dela ficam sem o texto original.
@@ -24,6 +25,10 @@ func (s *Store) DeleteUser(ctx context.Context, userID string) error {
 			UPDATE comments c SET body = '', user_id = ghost.id FROM ghost
 			WHERE c.user_id = $1 AND EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = c.id AND r.user_id <> $1)`, userID)
 		if err != nil {
+			return err
+		}
+		// Apagar os dados não acaba com uma suspensão: Login a encontra por aqui.
+		if _, err = tx.Exec(ctx, `INSERT INTO suspensions (subject_hash) SELECT sha256(convert_to(subject, 'UTF8')) FROM users WHERE id = $1 AND muted ON CONFLICT DO NOTHING`, userID); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
@@ -118,16 +123,6 @@ func (s *Store) WorkGroups(ctx context.Context, workID string) ([]string, error)
 		out = []string{}
 	}
 	return out, clean(err)
-}
-
-func (s *Store) SetWorkGroups(ctx context.Context, workID string, groups []string) error {
-	return clean(pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM group_works WHERE work_id = $1`, workID); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, `INSERT INTO group_works (work_id, group_id) SELECT DISTINCT $1::uuid, unnest($2::uuid[])`, workID, groups)
-		return err
-	}))
 }
 
 // Comentários
@@ -225,7 +220,7 @@ type List struct {
 	Has         bool      `json:"-"` // contém a obra consultada em ListsOf
 }
 
-const listFrom = `l.id::text, l.user_id::text, u.nick, l.title, l.description, l.public, l.hidden, l.updated_at,
+const listFrom = `l.id::text, l.user_id::text, u.nick, l.title, l.description, l.public, l.hidden OR u.muted AS hidden, l.updated_at,
 	(SELECT count(*)::int FROM list_works x JOIN works w ON w.id = x.work_id AND w.published WHERE x.list_id = l.id) AS works,
 	ARRAY(SELECT w.cover FROM list_works x JOIN works w ON w.id = x.work_id AND w.published WHERE x.list_id = l.id AND w.cover <> '' ORDER BY x.added_at LIMIT 3) AS covers`
 
@@ -235,7 +230,7 @@ func (s *Store) ListsOf(ctx context.Context, userID, workID string) ([]List, err
 }
 
 func (s *Store) PublicLists(ctx context.Context, limit int) ([]List, error) {
-	return list[List](ctx, s, `SELECT * FROM (SELECT `+listFrom+`, false AS has FROM lists l JOIN users u ON u.id = l.user_id WHERE l.public AND NOT l.hidden) t
+	return list[List](ctx, s, `SELECT * FROM (SELECT `+listFrom+`, false AS has FROM lists l JOIN users u ON u.id = l.user_id WHERE l.public AND NOT l.hidden AND NOT u.muted) t
 		WHERE works > 0 ORDER BY updated_at DESC LIMIT $1`, limit)
 }
 
@@ -324,7 +319,7 @@ func (s *Store) Queue(ctx context.Context) ([]Reported, error) {
 
 // Muted lista quem está impedido de comentar.
 func (s *Store) Muted(ctx context.Context) ([]Member, error) {
-	return list[Member](ctx, s, `SELECT id::text, nick AS name, email FROM users WHERE muted ORDER BY lower(nick)`)
+	return list[Member](ctx, s, `SELECT id::text, coalesce(nullif(nick, ''), 'Sem apelido') AS name, email FROM users WHERE muted ORDER BY lower(nick)`)
 }
 
 // Dismiss encerra as denúncias e mantém o item.

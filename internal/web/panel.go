@@ -95,8 +95,11 @@ func moderator(h apiHandler) apiHandler {
 	}
 }
 
+// maxJSON basta para o maior pedido do painel. Só as imagens usam o limite de api.
+const maxJSON = 1 << 20
+
 func (v *staff) read(into any) error {
-	if err := json.NewDecoder(v.r.Body).Decode(into); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(v, v.r.Body, maxJSON)).Decode(into); err != nil {
 		return problem{http.StatusBadRequest, "Pedido inválido."}
 	}
 	return nil
@@ -174,12 +177,12 @@ func (s *Server) apiIssues(v *staff) (any, error) {
 }
 
 func (s *Server) apiResolveIssues(v *staff) (any, error) {
-	var ids []string
-	if err := v.read(&ids); err != nil {
-		return nil, err
-	}
 	c, _, err := s.ownChapter(v, v.r.PathValue("id"))
 	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if err := v.read(&ids); err != nil {
 		return nil, err
 	}
 	return nil, s.store.ResolveIssues(v.r.Context(), c.ID, ids)
@@ -224,14 +227,19 @@ type workOut struct {
 	CoverURL string `json:"coverUrl"`
 }
 
+// apiWorks devolve as primeiras n obras, em ordem de título, e diz se há mais.
 func (s *Server) apiWorks(v *staff) (any, error) {
-	f := store.Filter{Query: strings.ReplaceAll(v.r.FormValue("q"), "\x00", ""), ByTitle: true, Drafts: true, Limit: 500, Member: v.member()}
-	works, err := s.store.Works(v.r.Context(), f)
+	n, _ := strconv.Atoi(v.r.FormValue("n"))
+	n = min(max(n, 100), 10_000)
+	query := strings.ToValidUTF8(strings.ReplaceAll(cut(v.r.FormValue("q"), 100), "\x00", ""), "")
+	works, err := s.store.Works(v.r.Context(), store.Filter{Query: query, ByTitle: true, Drafts: true, Limit: n + 1, Member: v.member()})
+	more := len(works) > n
+	works = works[:min(n, len(works))]
 	out := make([]workOut, len(works))
 	for i, w := range works {
 		out[i] = workOut{w, s.coverURL(w.Cover, 320)}
 	}
-	return out, err
+	return map[string]any{"works": out, "more": more}, err
 }
 
 // groups devolve os grupos pelos quais a pessoa pode publicar na obra.
@@ -288,14 +296,11 @@ func (s *Server) apiSaveWork(v *staff) (any, error) {
 		return nil, bad("Escolha tipo, situação e sentido de leitura.")
 	}
 	w.AltTitles, w.Genres = tidy(w.AltTitles), tidy(w.Genres)
-	id, err := s.store.SaveWork(v.r.Context(), w)
+	id, err := s.store.SaveWork(v.r.Context(), w, tidy(in.Allowed))
 	if errors.Is(err, store.ErrConflict) {
 		return nil, problem{http.StatusConflict, "Já existe uma obra com este endereço."}
 	}
-	if err != nil {
-		return nil, err
-	}
-	return map[string]string{"id": id}, s.store.SetWorkGroups(v.r.Context(), id, tidy(in.Allowed))
+	return map[string]string{"id": id}, err
 }
 
 func tidy(in []string) []string {
@@ -352,10 +357,6 @@ func has(groups []store.Group, id *string) bool {
 var numberRe = regexp.MustCompile(`^\d{1,5}(\.\d{1,2})?$`)
 
 func (s *Server) apiSaveChapter(v *staff) (any, error) {
-	var in store.Chapter
-	if err := v.read(&in); err != nil {
-		return nil, err
-	}
 	ctx := v.r.Context()
 	c := store.Chapter{WorkID: v.r.PathValue("id")}
 	var groups []store.Group
@@ -369,6 +370,10 @@ func (s *Server) apiSaveChapter(v *staff) (any, error) {
 		groups, err = s.groups(v, c.WorkID)
 	}
 	if err != nil {
+		return nil, err
+	}
+	var in store.Chapter
+	if err := v.read(&in); err != nil {
 		return nil, err
 	}
 	c.Number = strings.ReplaceAll(strings.TrimSpace(in.Number), ",", ".")
@@ -398,12 +403,12 @@ func (s *Server) apiPatchChapters(v *staff) (any, error) {
 		IDs []string `json:"ids"`
 		store.ChapterPatch
 	}
-	if err := v.read(&in); err != nil {
-		return nil, err
-	}
 	ctx, work := v.r.Context(), v.r.PathValue("id")
 	groups, err := s.groups(v, work)
 	if err != nil {
+		return nil, err
+	}
+	if err := v.read(&in); err != nil {
 		return nil, err
 	}
 	if len(in.IDs) == 0 {
@@ -490,22 +495,16 @@ func (s *Server) apiAddPage(v *staff) (any, error) {
 		return nil, err
 	}
 	pages, err := s.store.AddPages(ctx, c.ID, saved)
-	if err != nil {
-		for _, p := range saved {
-			err = errors.Join(err, s.store.Trash(ctx, p.Key))
-		}
-		return nil, err
-	}
-	return s.pagesOut(pages), nil
+	return s.pagesOut(pages), err
 }
 
 func (s *Server) apiOrderPages(v *staff) (any, error) {
-	var ids []string
-	if err := v.read(&ids); err != nil {
-		return nil, err
-	}
 	c, _, err := s.ownChapter(v, v.r.PathValue("id"))
 	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if err := v.read(&ids); err != nil {
 		return nil, err
 	}
 	err = s.store.OrderPages(v.r.Context(), c.ID, ids)

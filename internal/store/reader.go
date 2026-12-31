@@ -2,9 +2,8 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 type Session struct {
@@ -26,9 +25,10 @@ func (s *Store) Session(ctx context.Context, hash []byte) (*Session, error) {
 	return one[Session](ctx, s, sessionFrom, hash)
 }
 
-// Login grava a pessoa e abre a sessão.
+// Login grava a pessoa e abre a sessão. Quem apagou os dados suspenso volta suspenso.
 func (s *Store) Login(ctx context.Context, subject string, hash []byte, n Session, ttl time.Duration) error {
-	_, err := s.pool.Exec(ctx, `WITH u AS (INSERT INTO users (subject, name, email) VALUES ($1, $2, $3)
+	_, err := s.pool.Exec(ctx, `WITH u AS (INSERT INTO users (subject, name, email, muted)
+			SELECT $1, $2, $3, EXISTS (SELECT 1 FROM suspensions WHERE subject_hash = sha256(convert_to($1, 'UTF8')))
 			ON CONFLICT (subject) DO UPDATE SET name = excluded.name, email = excluded.email RETURNING id)
 		INSERT INTO sessions (token_hash, user_id, id_token, refresh, permissions, expires_at) SELECT $4, id, $5, $6, $7, now() + $8::interval FROM u`,
 		subject, n.Name, n.Email, hash, n.IDToken, n.Refresh, n.Permissions, ttl)
@@ -40,27 +40,43 @@ func (s *Store) Logout(ctx context.Context, hash []byte) error {
 	return err
 }
 
-// RenewSession relê as permissões quando a última leitura é mais antiga que maxAge. A linha fica presa
-// durante a troca, porque o refresh token só vale uma vez.
-func (s *Store) RenewSession(ctx context.Context, hash []byte, maxAge time.Duration, renew func(*Session) error) (out *Session, err error) {
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, sessionFrom+` FOR UPDATE OF s`, hash)
-		if err != nil {
-			return err
-		}
-		if out, err = pgx.CollectExactlyOneRow(rows, pgx.RowToAddrOfStructByName[Session]); err != nil {
-			return err
+// renewTime é o prazo de uma renovação, com folga para as chamadas ao Tifaages.
+const renewTime = time.Minute
+
+// RenewSession relê as permissões quando a última leitura é mais antiga que maxAge. Uma requisição reserva a
+// sessão e as outras esperam, porque o refresh token só vale uma vez. Nenhuma conexão com o banco fica presa
+// enquanto o Tifaages responde, e a troca vai até o fim mesmo que o navegador desista: o token novo não pode
+// se perder. Se renew falhar depois da troca, o token que ele deixou na sessão também é guardado.
+func (s *Store) RenewSession(ctx context.Context, hash []byte, maxAge time.Duration, renew func(context.Context, *Session) error) (*Session, error) {
+	var out *Session
+	for {
+		var err error
+		if out, err = s.Session(ctx, hash); err != nil {
+			return nil, err
 		}
 		if time.Since(out.CheckedAt) < maxAge {
-			return nil // outra requisição já renovou
+			return out, nil // outra requisição já renovou
 		}
-		if err := renew(out); err != nil {
-			return err
+		err = s.pool.QueryRow(ctx, `UPDATE sessions SET renewing_until = now() + $3::interval
+			WHERE token_hash = $1 AND checked_at = $2 AND (renewing_until IS NULL OR renewing_until < now()) RETURNING refresh`, hash, out.CheckedAt, renewTime).Scan(&out.Refresh)
+		if err == nil {
+			break
 		}
-		_, err = tx.Exec(ctx, `UPDATE sessions SET refresh = $2, permissions = $3, checked_at = now() WHERE token_hash = $1`, hash, out.Refresh, out.Permissions)
-		return err
-	})
-	return out, clean(err)
+		if err = clean(err); err != ErrNotFound {
+			return nil, err
+		}
+		select {
+		case <-time.After(200 * time.Millisecond):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), renewTime)
+	defer cancel()
+	failed := renew(ctx, out)
+	_, err := s.pool.Exec(ctx, `UPDATE sessions SET refresh = $2, renewing_until = NULL, permissions = CASE WHEN $4 THEN $3 ELSE permissions END,
+		checked_at = CASE WHEN $4 THEN now() ELSE checked_at END WHERE token_hash = $1`, hash, out.Refresh, out.Permissions, failed == nil)
+	return out, errors.Join(failed, err)
 }
 
 // Following diz se a pessoa segue a obra, que é o mesmo que ter na biblioteca, e se desligou os avisos dela.
@@ -151,9 +167,18 @@ func (s *Store) ForgetHistory(ctx context.Context, userID, chapterID string) err
 
 const today = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`
 
-// CountRead soma uma leitura do capítulo no dia de hoje; com finish, uma chegada à última página.
-func (s *Store) CountRead(ctx context.Context, chapterID string, finish bool) error {
-	return s.exec(ctx, `INSERT INTO chapter_reads (chapter_id, day, reads, finishes)
-		SELECT id, `+today+`, (NOT $2)::int, $2::int FROM public_chapters WHERE id = $1
-		ON CONFLICT (chapter_id, day) DO UPDATE SET reads = chapter_reads.reads + excluded.reads, finishes = chapter_reads.finishes + excluded.finishes`, chapterID, finish)
+// CountRead soma uma leitura do capítulo no dia de hoje; com finish, uma chegada à última página. Cada pessoa
+// conta uma vez por dia em cada capítulo; sem userID, conta sempre.
+func (s *Store) CountRead(ctx context.Context, userID, chapterID string, finish bool) error {
+	var found bool
+	err := s.pool.QueryRow(ctx, `WITH c AS (SELECT id FROM public_chapters WHERE id = $2),
+		mark AS (INSERT INTO read_marks (user_id, chapter_id, day, finish) SELECT nullif($1, '')::uuid, id, `+today+`, $3 FROM c WHERE $1 <> '' ON CONFLICT DO NOTHING RETURNING 1),
+		total AS (INSERT INTO chapter_reads (chapter_id, day, reads, finishes)
+			SELECT id, `+today+`, (NOT $3)::int, $3::int FROM c WHERE $1 = '' OR EXISTS (SELECT 1 FROM mark)
+			ON CONFLICT (chapter_id, day) DO UPDATE SET reads = chapter_reads.reads + excluded.reads, finishes = chapter_reads.finishes + excluded.finishes)
+		SELECT EXISTS (SELECT 1 FROM c)`, userID, chapterID, finish).Scan(&found)
+	if err == nil && !found {
+		return ErrNotFound
+	}
+	return clean(err)
 }

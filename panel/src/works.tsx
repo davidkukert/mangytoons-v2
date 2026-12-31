@@ -3,22 +3,29 @@ import { api, type Chapter, type Group, labels, type Me, type Work } from "./api
 import { Check, Field, go, GroupField, Link, Loading, splitLines, splitList, submit, useAction, useData } from "./ui";
 
 export function Works({ me }: { me: Me }) {
-  const { data, error } = useData(() => api<Work[]>("GET", "/obras"));
-  const [q, setQ] = useState("");
-  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const shown = data?.filter((w) => [w.title, ...w.altTitles].some((t) => fold(t).includes(fold(q))));
+  const [typed, setTyped] = useState("");
+  const [{ q, n }, setAsk] = useState({ q: "", n: 100 });
+  useEffect(() => {
+    const wait = setTimeout(() => setAsk((now) => now.q === typed.trim() ? now : { q: typed.trim(), n: 100 }), 250);
+    return () => clearTimeout(wait);
+  }, [typed]);
+  const { data, error } = useData(() => api<{ works: Work[]; more: boolean }>("GET", `/obras?${new URLSearchParams({ q, n: String(n) })}`), `${n} ${q}`);
+  const last = useRef(data); // a lista anterior fica na tela enquanto a nova não chega
+  if (data) last.current = data;
+  const shown = error ? undefined : last.current;
   return <>
     <div className="row"><h1>Obras</h1>{me.edit && <div className="actions"><Link to="importar" className="button quiet">Importar</Link><Link to="obras/nova" className="button">Nova obra</Link></div>}</div>
-    {!shown ? <Loading error={error} /> : data!.length === 0
+    {!shown && !q ? <Loading error={error} /> : shown?.works.length === 0 && !q && !typed
       ? <p className="soft">{me.edit ? "Cadastre a primeira obra para começar." : "Seu grupo ainda não tem obras liberadas. Fale com quem administra o site."}</p>
       : <>
-        <Field label="Buscar"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
-        <ul className="items">{shown.map((w) => <li key={w.id}><Link to={`obras/${w.id}`}>
+        <Field label="Buscar"><input type="search" value={typed} maxLength={100} onChange={(e) => setTyped(e.target.value)} /></Field>
+        {!shown ? <Loading error={error} /> : <><ul className="items">{shown.works.map((w) => <li key={w.id}><Link to={`obras/${w.id}`}>
           {w.coverUrl ? <img src={w.coverUrl} alt="" width="48" height="68" loading="lazy" /> : <span className="nocover" />}
           <span><strong>{w.title}</strong><small className="soft">{labels[w.kind]} · {w.chapters === 1 ? "1 capítulo no ar" : `${w.chapters} capítulos no ar`}</small></span>
           {!w.published && <span className="tag">Rascunho</span>}
         </Link></li>)}</ul>
-        {shown.length === 0 && <p className="soft">Nenhuma obra com este título.</p>}
+        {shown.works.length === 0 && <p className="soft">Nenhuma obra com este título.</p>}
+        {shown.more && <button type="button" className="button quiet" disabled={!data} onClick={() => setAsk({ q, n: n + 100 })}>Mostrar mais</button>}</>}
       </>}
   </>;
 }

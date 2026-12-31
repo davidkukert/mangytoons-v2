@@ -119,7 +119,7 @@ func (s *Server) apiImport(v *staff) (any, error) {
 			w.Title, w.AltTitles = title, append([]string{w.Title}, others...)
 		}
 	}
-	work, err := s.store.SaveWork(ctx, w)
+	work, err := s.store.SaveWork(ctx, w, nil)
 	if errors.Is(err, store.ErrConflict) {
 		return nil, problem{http.StatusConflict, "Já existe uma obra com o endereço " + w.Slug + ". Confira se é a mesma."}
 	}

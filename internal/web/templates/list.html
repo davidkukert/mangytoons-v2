@@ -1,6 +1,6 @@
 {{define "main"}}{{$l := .Data.List}}<div class="wrap"><p class="facts"><span>Lista{{if $l.Nick}} de {{$l.Nick}}{{end}}</span></p><h1>{{$l.Title}}</h1>
 {{with $l.Description}}<p class="synopsis">{{.}}</p>{{end}}
-{{if .Data.Mine}}{{if $l.Hidden}}<p>A moderação tirou esta lista do ar. Só você a vê.</p>{{end}}
+{{if .Data.Mine}}{{if $l.Hidden}}<p>A moderação tirou esta lista do ar ou suspendeu as suas listas públicas. Só você a vê.</p>{{end}}
 <details class="box"><summary>Editar lista</summary>
 <form class="stack" method="post" action="/listas/{{$l.ID}}"><input type="hidden" name="volta" value="{{.Path}}">
 <label>Nome<input name="titulo" value="{{$l.Title}}" maxlength="80" required></label><label>Descrição<textarea name="descricao" rows="2" maxlength="500">{{$l.Description}}</textarea></label>

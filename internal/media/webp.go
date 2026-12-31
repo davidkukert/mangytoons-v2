@@ -25,6 +25,8 @@ const (
 	// já veio tão comprimido que a 85 ficaria maior do que ele.
 	quality    = 85
 	minQuality = 80
+
+	maxExact = 8_000_000 // pixels; acima disto, a compressão sem perda passaria de 1 GB de memória
 )
 
 // slot deixa uma conversão por vez: cada uma pode usar centenas de MB.
@@ -75,15 +77,31 @@ func decode(body []byte, format string) (*bitmap, error) {
 	}
 	b := src.Bounds()
 	r := image.Rect(0, 0, b.Dx(), b.Dy())
-	if o, ok := src.(interface{ Opaque() bool }); ok && o.Opaque() {
-		p.pix = image.NewRGBA(r)
-	} else {
+	o, ok := src.(interface{ Opaque() bool })
+	switch opaque := ok && o.Opaque(); {
+	case !opaque && b.Dx()*b.Dy() <= maxExact:
 		p.pix = image.NewNRGBA(r)
+		draw.Draw(p.pix, r, src, b.Min, draw.Src)
+	case !opaque: // a transparência é comprimida sem perda; numa imagem grande, vira fundo branco
+		p.pix = image.NewRGBA(r)
+		draw.Draw(p.pix, r, image.White, image.Point{}, draw.Src)
+		draw.Draw(p.pix, r, src, b.Min, draw.Over)
+	default:
+		p.pix = image.NewRGBA(r)
+		draw.Draw(p.pix, r, src, b.Min, draw.Src)
 	}
-	draw.Draw(p.pix, r, src, b.Min, draw.Src)
+	src = nil
+	tidy(p.pix)
 	p.pix = rotate(p.pix, turn)
 	p.flat = flat(pixels(p.pix))
 	return p, nil
+}
+
+// tidy devolve a memória da etapa anterior antes de começar outra. Em imagens comuns, não vale o tempo.
+func tidy(m image.Image) {
+	if b := m.Bounds(); b.Dx()*b.Dy() > 4_000_000 {
+		debug.FreeOSMemory()
+	}
 }
 
 func pixels(m image.Image) []byte {
@@ -113,6 +131,7 @@ func flat(pix []byte) bool {
 func (p *bitmap) encode(limit int) ([]byte, error) {
 	try := func(o encoder.Options) ([]byte, error) {
 		o.Method = 4
+		tidy(p.pix)
 		var out bytes.Buffer
 		err := encoder.Encode(&out, p.pix, o)
 		return out.Bytes(), err
@@ -121,7 +140,7 @@ func (p *bitmap) encode(limit int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.flat { // aqui a compressão sem perda nenhuma costuma ganhar
+	if b := p.pix.Bounds(); p.flat && b.Dx()*b.Dy() <= maxExact { // aqui a compressão sem perda nenhuma costuma ganhar
 		exact, err := try(encoder.Options{Quality: 75, Lossless: true})
 		if err != nil {
 			return nil, err
@@ -185,6 +204,27 @@ func chunks(file []byte) func(yield func(string, []byte) bool) {
 			i += 8 + n + n%2
 		}
 	}
+}
+
+// strip tira de um WebP pronto o que não é imagem: os metadados podem dizer quem fez e onde.
+func strip(file []byte) []byte {
+	size, body := 12, []byte("WEBP")
+	for id, data := range chunks(file) {
+		switch id {
+		case "VP8X":
+			data = bytes.Clone(data)
+			data[0] &^= 1<<2 | 1<<3 // XMP e EXIF
+		case "ICCP", "ANIM", "ANMF", "ALPH", "VP8 ", "VP8L":
+		default:
+			continue
+		}
+		size += 8 + len(data) + len(data)%2
+		body = appendChunk(body, id, data)
+	}
+	if size == len(file) {
+		return file // só tinha a imagem
+	}
+	return append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(body))), body...)
 }
 
 func chunk(file []byte, want string) []byte {
@@ -365,7 +405,7 @@ func rotate(m draw.Image, orientation int) draw.Image {
 // pelo menos um quarto, porque cada compressão com perda gasta um pouco da imagem.
 func optimize(body []byte, format string) ([]Page, [][]byte, error) {
 	if format == "webp" && chunk(body, "ANIM") != nil {
-		return nil, [][]byte{body}, nil
+		return nil, [][]byte{strip(body)}, nil
 	}
 	p, err := decode(body, format)
 	if err != nil {
@@ -381,7 +421,7 @@ func optimize(body []byte, format string) ([]Page, [][]byte, error) {
 			return nil, nil, err
 		}
 		if format == "webp" && len(file) > len(body)*3/4 {
-			file = body
+			file = strip(body)
 		}
 		pages, files = append(pages, Page{Width: b.Dx(), Height: b.Dy()}), append(files, file)
 	}

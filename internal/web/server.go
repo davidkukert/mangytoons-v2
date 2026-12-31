@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/davidkukert/mangytoons-v2/internal/auth"
@@ -36,6 +37,7 @@ var files embed.FS
 const (
 	sessionTTL = 30 * 24 * time.Hour
 	accessTTL  = 10 * time.Minute // validade das permissões lidas no Tifaages
+	siteTTL    = time.Hour        // de quanto em quanto tempo o site confere se a conta ainda vale
 
 	// Permissões que o Tifaages entrega.
 	permEdit     = "catalogo:editar"
@@ -54,10 +56,31 @@ type Server struct {
 
 	source    *source.Client
 	translate *translate.Client // nil sem a chave
+
+	limits   limiter
+	checks   sync.WaitGroup
+	checking chan struct{} // conferências de conta ao mesmo tempo
 }
 
+// tracked põe cada arquivo na fila de remoção antes de gravá-lo. Quem o usa o tira de lá na mesma transação,
+// então um envio interrompido em qualquer ponto não deixa arquivo perdido.
+type tracked struct {
+	media.Storage
+	store *store.Store
+}
+
+func (t tracked) Put(ctx context.Context, key, contentType string, body []byte) error {
+	if err := t.store.Trash(ctx, key); err != nil {
+		return err
+	}
+	return t.Storage.Put(ctx, key, contentType, body)
+}
+
+// Wait espera as conferências de conta em andamento, para não perder um refresh token já trocado.
+func (s *Server) Wait() { s.checks.Wait() }
+
 func New(c *config.Config, st *store.Store, a *auth.Auth, m media.Storage, p *push.Sender) (*Server, error) {
-	s := &Server{cfg: c, store: st, auth: a, media: m, push: p, pages: map[string]*template.Template{}, assets: map[string]string{},
+	s := &Server{cfg: c, store: st, auth: a, media: tracked{m, st}, push: p, checking: make(chan struct{}, 4), pages: map[string]*template.Template{}, assets: map[string]string{},
 		source: source.New(), translate: translate.New(c.CloudflareAccount, c.CloudflareAIToken)}
 	u, err := url.Parse(c.Issuer)
 	if err != nil {
@@ -248,6 +271,7 @@ func (s *Server) page(h handler) http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		v, err := s.visit(w, r)
 		if err == nil {
+			s.check(v)
 			err = h(v)
 		}
 		if err == nil {
@@ -361,6 +385,11 @@ func (s *Server) callback(v *visit) error {
 		IDToken: id.IDToken, Refresh: id.Refresh, Permissions: id.Permissions}, sessionTTL); err != nil {
 		return err
 	}
+	if device := s.deviceID(v); device != "" { // a sessão anterior pode ter vencido sem a pessoa sair
+		if err := s.store.DropForeignDevice(v.r.Context(), device, id.Subject); err != nil {
+			return err
+		}
+	}
 	s.setCookie(v, "sessao", token, sessionTTL)
 	return v.redirect(local(saved.Get("volta")))
 }
@@ -384,21 +413,50 @@ func (s *Server) renew(ctx context.Context, v *visit) error {
 	if v.user == nil || time.Since(v.user.CheckedAt) < accessTTL {
 		return nil
 	}
-	user, err := s.store.RenewSession(ctx, v.hash, accessTTL, func(u *store.Session) error {
+	user, err := s.store.RenewSession(ctx, v.hash, accessTTL, func(ctx context.Context, u *store.Session) error {
 		id, err := s.auth.Renew(ctx, u.Refresh)
+		if id != nil {
+			u.Refresh = id.Refresh
+		}
 		if err == nil {
-			u.Refresh, u.Permissions = id.Refresh, id.Permissions
+			u.Permissions = id.Permissions
 		}
 		return err
 	})
 	if errors.Is(err, auth.ErrEnded) {
 		v.user = nil
-		return s.store.Logout(ctx, v.hash)
+		return s.store.Logout(context.WithoutCancel(ctx), v.hash)
 	}
 	if err == nil {
 		v.user = user
 	}
 	return err
+}
+
+// check confere no Tifaages, sem atrasar a página, se a conta ainda vale. Bloqueada lá, a pessoa sai daqui na
+// visita seguinte. Com o Tifaages fora do ar, o site continua como está e tenta de novo depois.
+func (s *Server) check(v *visit) {
+	if v.user == nil || v.r.Method != http.MethodGet || time.Since(v.user.CheckedAt) < siteTTL {
+		return
+	}
+	select {
+	case s.checking <- struct{}{}:
+	default:
+		return // já há muitas em andamento; fica para a próxima visita
+	}
+	if !s.limits.allow("conta "+string(v.hash), 1, 5*time.Minute) {
+		<-s.checking
+		return
+	}
+	copied := visit{user: v.user, hash: v.hash}
+	s.checks.Go(func() {
+		defer func() { <-s.checking }()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := s.renew(ctx, &copied); err != nil {
+			slog.Warn("não foi possível conferir a conta", "erro", err)
+		}
+	})
 }
 
 func (v *visit) can(permission string) bool {

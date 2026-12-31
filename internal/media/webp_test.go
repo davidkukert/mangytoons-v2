@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -196,4 +197,39 @@ func TestJPEGExtras(t *testing.T) {
 	if !bytes.Equal(chunk(files[0], "ICCP"), icc) {
 		t.Error("o perfil de cor se perdeu")
 	}
+}
+
+// Um WebP que já veio pequeno fica com a mesma imagem, mas sem os metadados.
+func TestMetadata(t *testing.T) {
+	_, files := save(t, pngOf(t, photo(200, 300)))
+	var plain []byte
+	for id, data := range chunks(files[0]) {
+		if id != "VP8X" {
+			plain = appendChunk(plain, id, data)
+		}
+	}
+	x := []byte{1<<2 | 1<<3, 0, 0, 0, 199, 0, 0, 43, 1, 0}
+	body := appendChunk([]byte("WEBP"), "VP8X", x)
+	body = appendChunk(append(body, plain...), "EXIF", []byte("GPS: casa"))
+	body = appendChunk(body, "XMP ", []byte("autor"))
+	file := append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(body))), body...)
+	_, out := save(t, file)
+	if bytes.Contains(out[0], []byte("casa")) || bytes.Contains(out[0], []byte("autor")) || chunk(out[0], "VP8X")[0] != 0 {
+		t.Error("sobraram metadados")
+	}
+	if got := int(binary.LittleEndian.Uint32(out[0][4:])) + 8; got != len(out[0]) {
+		t.Error("tamanho no cabeçalho:", got, len(out[0]))
+	}
+	if !bytes.Equal(pixelsOf(t, out[0]).Pix, pixelsOf(t, files[0]).Pix) {
+		t.Error("a imagem mudou")
+	}
+}
+
+func TestDeepColor(t *testing.T) {
+	deep := image.NewGray16(image.Rect(0, 0, 4000, 3001))
+	var refused ErrImage
+	if _, _, err := check(pngOf(t, deep)); !errors.As(err, &refused) {
+		t.Error(err)
+	}
+	save(t, pngOf(t, image.NewNRGBA64(image.Rect(0, 0, 100, 100))))
 }

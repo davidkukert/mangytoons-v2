@@ -11,7 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/davidkukert/mangytoons-v2/internal/push"
 	"github.com/davidkukert/mangytoons-v2/internal/store"
@@ -155,6 +158,10 @@ func (s *Server) chapter(v *visit) error {
 			return s.render(v, "adult", view{Title: w.Title, Data: w})
 		}
 	}
+	// Muito acima do que alguém lê; quem passa disto está copiando o acervo.
+	if !v.can(permEdit) && !s.limits.allow("capítulo "+v.user.UserID, 300, time.Hour) {
+		return problem{http.StatusTooManyRequests, "Você abriu capítulos demais na última hora. Espere um pouco e tente de novo."}
+	}
 	pages, err := s.store.Pages(ctx, c.ID)
 	if err != nil {
 		return err
@@ -200,13 +207,13 @@ func (s *Server) progress(v *visit) error {
 	return nil
 }
 
-// countRead conta uma leitura, sem guardar de quem. O navegador da pessoa decide quando, uma vez por dia em cada capítulo.
+// countRead conta uma leitura. O navegador decide quando, e o banco aceita uma por dia de cada pessoa em cada capítulo.
 func (s *Server) countRead(v *visit) error {
 	if v.user == nil { // sem conta não há leitura
 		v.WriteHeader(http.StatusNoContent)
 		return nil
 	}
-	if err := s.store.CountRead(v.r.Context(), v.r.FormValue("capitulo"), v.r.FormValue("fim") == "1"); err != nil {
+	if err := s.store.CountRead(v.r.Context(), v.user.UserID, v.r.FormValue("capitulo"), v.r.FormValue("fim") == "1"); err != nil {
 		return err
 	}
 	v.WriteHeader(http.StatusNoContent)
@@ -341,6 +348,9 @@ func (s *Server) saveDevice(v *visit) error {
 }
 
 func (s *Server) testDevice(v *visit) error {
+	if !s.limits.allow("teste "+v.user.UserID, 10, 10*time.Minute) {
+		return problem{http.StatusTooManyRequests, "Você pediu testes demais. Espere alguns minutos."}
+	}
 	d, err := s.store.Device(v.r.Context(), v.user.UserID, s.deviceID(v))
 	if err == nil {
 		err = s.push.Test(v.r.Context(), d)
@@ -393,10 +403,31 @@ func (s *Server) account(v *visit) error {
 
 var nickRe = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N}_. -]{1,28}[\p{L}\p{N}]$`)
 
+// lookalike acha letras de outros alfabetos, como o cirílico, em que "а" parece "a".
+func lookalike(r rune) bool {
+	return unicode.IsLetter(r) && r != 'ー' && !unicode.In(r, unicode.Latin, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
+}
+
+// official diz se o apelido se passa pelo site ou pela equipe.
+func official(nick string) bool {
+	plain := strings.Trim(strings.ReplaceAll(store.Slug(nick), "-", ""), "0123456789")
+	return strings.Contains(plain, "mangytoon") || slices.Contains([]string{"admin", "administrador", "administradora", "administracao", "administrator",
+		"moderador", "moderadora", "moderacao", "moderator", "mod", "equipe", "staff", "suporte", "support", "oficial", "sistema", "contaapagada"}, plain)
+}
+
 func (s *Server) saveAccount(v *visit) error {
-	nick := strings.Join(strings.Fields(v.r.FormValue("apelido")), " ")
+	if v.user.Muted {
+		return problem{http.StatusForbidden, "A moderação suspendeu a sua conta. O apelido não pode mudar enquanto isso."}
+	}
+	nick := strings.Join(strings.Fields(norm.NFKC.String(v.r.FormValue("apelido"))), " ")
 	if !nickRe.MatchString(nick) {
 		return problem{http.StatusBadRequest, "O apelido precisa ter de 3 a 30 letras ou números. Ponto, hífen, sublinhado e espaço podem ficar no meio."}
+	}
+	if strings.ContainsFunc(nick, lookalike) {
+		return problem{http.StatusBadRequest, "Use letras do nosso alfabeto, japonesas, chinesas ou coreanas no apelido."}
+	}
+	if official(nick) && !v.can(permEdit) && !v.can(permModerate) {
+		return problem{http.StatusBadRequest, "Este apelido é reservado para a equipe do site. Escolha outro."}
 	}
 	err := s.store.SetNick(v.r.Context(), v.user.UserID, nick)
 	if errors.Is(err, store.ErrConflict) {
@@ -466,6 +497,9 @@ func (s *Server) commentAction(v *visit) error {
 	id, err := v.r.PathValue("id"), error(nil)
 	switch v.r.PathValue("do") {
 	case "denunciar":
+		if err = s.reports(v); err != nil {
+			return err
+		}
 		if err = s.store.ReportComment(v.r.Context(), v.user.UserID, id); err == nil {
 			return problem{http.StatusOK, "Obrigado. A moderação vai ver o comentário."}
 		}
@@ -478,6 +512,14 @@ func (s *Server) commentAction(v *visit) error {
 		return err
 	}
 	return v.redirect(local(v.r.FormValue("volta")) + "#comentarios")
+}
+
+// reports impede que uma conta só encha a fila da moderação.
+func (s *Server) reports(v *visit) error {
+	if !s.limits.allow("denúncia "+v.user.UserID, 20, time.Hour) {
+		return problem{http.StatusTooManyRequests, "Você fez muitas denúncias na última hora. Tente de novo mais tarde."}
+	}
+	return nil
 }
 
 // addIssue recebe o aviso de erro do leitor, enviado sem sair da página.
@@ -583,6 +625,9 @@ func (s *Server) listAction(v *visit) error {
 		}
 		return v.redirect("/listas/" + url.PathEscape(id))
 	case "denunciar":
+		if err := s.reports(v); err != nil {
+			return err
+		}
 		if err := s.store.ReportList(ctx, v.user.UserID, id); err != nil {
 			return err
 		}
