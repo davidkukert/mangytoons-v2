@@ -584,6 +584,33 @@ func TestPush(t *testing.T) {
 		t.Error("aparelhos:", n)
 	}
 
+	// O teste sai na hora, e só para o aparelho do cookie.
+	probe := func(id string, want int) {
+		t.Helper()
+		clear(sent)
+		r := httptest.NewRequest("POST", "http://site.test/aparelho/teste", nil)
+		r.AddCookie(&http.Cookie{Name: "sessao", Value: "bia"})
+		r.AddCookie(&http.Cookie{Name: "aparelho", Value: id})
+		w := httptest.NewRecorder()
+		s.h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Errorf("teste do aparelho: %d, esperado %d", w.Code, want)
+		}
+	}
+	mine := on("bia", "bia", "capitulos", "1")
+	status = 201
+	if probe(mine, 204); sent["/bia"] != 1 {
+		t.Error("teste:", sent)
+	}
+	probe(on("ana", "ana", "capitulos", "1"), 410) // de outra pessoa
+	status = 403
+	probe(mine, 502)
+	status = 410
+	probe(mine, 410)
+	probe(mine, 410)
+	sql(`DELETE FROM devices`)
+	on("bia", "bia", "capitulos", "1")
+
 	// O aparelho troca de dono, e sair da conta o desliga.
 	id := on("ana", "bia", "capitulos", "1")
 	if s.text(`SELECT count(*)::text FROM devices d JOIN users u ON u.id = d.user_id AND u.subject = 'ana'`) != "1" {

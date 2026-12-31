@@ -38,6 +38,9 @@ func TestEncrypt(t *testing.T) {
 func TestAllowed(t *testing.T) {
 	for endpoint, want := range map[string]bool{
 		"https://fcm.googleapis.com/fcm/send/x":           true,
+		"https://jmt17.google.com/fcm/send/x":             true,
+		"https://mail.google.com/x":                       false,
+		"https://jmt17.google.com.x.test/x":               false,
 		"https://web.push.apple.com/x":                    true,
 		"https://updates.push.services.mozilla.com/x":     true,
 		"https://wns2-bl2p.notify.windows.com/w/?token=x": true,
