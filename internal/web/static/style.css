@@ -251,6 +251,11 @@ progress::-moz-progress-bar { background: var(--accent); }
 .lists a:hover .strip img:first-child { flex: 1.6; }
 .lists strong { display: block; font-size: 1.125rem; line-height: 1.25; overflow-wrap: anywhere; }
 .empty { padding: 4rem 0; max-width: 34rem; }
+.join { display: grid; justify-items: center; align-content: center; gap: 1.5rem; min-height: calc(100dvh - 12rem); text-align: center; }
+.join > div { max-width: 34rem; }
+.join .cover { max-width: 10rem; }
+.join h1 { font-size: 1.75rem; }
+.join .actions { margin-top: 1.5rem; justify-content: center; }
 .empty h1 { font-size: 1.75rem; }
 .empty { position: relative; isolation: isolate; }
 .empty::before { content: ""; position: absolute; inset: -2.25rem -8rem; z-index: -1; color: var(--line); background: var(--rays); mask: radial-gradient(closest-side, #0000 45%, #000 75%, #0000); }

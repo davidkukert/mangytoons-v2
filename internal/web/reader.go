@@ -145,6 +145,10 @@ func (s *Server) chapter(v *visit) error {
 		return store.ErrNotFound
 	}
 	c := chapters[at]
+	if v.user == nil { // só quem tem conta lê
+		return s.render(v, "join", view{Title: w.Title + ", capítulo " + c.Number, Desc: "Entre na sua conta para ler " + w.Title + ", capítulo " + c.Number + ".",
+			Image: s.coverURL(w.Cover, 640), Data: map[string]any{"Work": w, "Number": c.Number}})
+	}
 	if w.Adult {
 		if _, err := v.r.Cookie(s.cookie("adulto")); err != nil {
 			return s.render(v, "adult", view{Title: w.Title, Data: w})
@@ -195,8 +199,12 @@ func (s *Server) progress(v *visit) error {
 	return nil
 }
 
-// countRead conta uma leitura de qualquer pessoa. O navegador dela decide quando, uma vez por dia em cada capítulo.
+// countRead conta uma leitura, sem guardar de quem. O navegador da pessoa decide quando, uma vez por dia em cada capítulo.
 func (s *Server) countRead(v *visit) error {
+	if v.user == nil { // sem conta não há leitura
+		v.WriteHeader(http.StatusNoContent)
+		return nil
+	}
 	if err := s.store.CountRead(v.r.Context(), v.r.FormValue("capitulo"), v.r.FormValue("fim") == "1"); err != nil {
 		return err
 	}

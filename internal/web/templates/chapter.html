@@ -1,14 +1,14 @@
 {{define "comment"}}{{$c := .c}}<article class="comment" id="c-{{$c.ID}}">
 <header><strong>{{if $c.Nick}}{{$c.Nick}}{{else}}Conta apagada{{end}}</strong> <small class="soft">{{ago .at}}</small></header>
 {{if not $c.Body}}<p class="soft">Comentário apagado.</p>{{else if $c.Spoiler}}<details class="spoiler"><summary>Contém spoiler. Mostrar</summary><p>{{$c.Body}}</p></details>{{else}}<p>{{$c.Body}}</p>{{end}}
-{{if and .user $c.Body}}<form class="tools" method="post">
+{{if $c.Body}}<form class="tools" method="post">
 <input type="hidden" name="volta" value="{{.path}}">
 {{if .user.Nick}}<button type="button" data-reply="{{$c.ID}}" data-nick="{{$c.Nick}}">Responder</button>{{end}}
 {{if eq $c.UserID .user.UserID}}<button formaction="/comentario/{{$c.ID}}/apagar">Apagar</button>{{else}}<button formaction="/comentario/{{$c.ID}}/denunciar">Denunciar</button>{{end}}
 </form>{{end}}</article>{{end}}
 
 {{define "main"}}{{$w := .Data.Work}}{{$c := .Data.Chapter}}
-<div class="reader" data-chapter="{{$c.ID}}" data-start="{{.Data.Start}}" data-direction="{{$w.Direction}}" data-track="{{if .User}}1{{end}}"{{with .Data.Next}} data-next="/obras/{{$w.Slug}}/{{.}}"{{end}}{{with .Data.Prev}} data-prev="/obras/{{$w.Slug}}/{{.}}"{{end}}>
+<div class="reader" data-chapter="{{$c.ID}}" data-start="{{.Data.Start}}" data-direction="{{$w.Direction}}"{{with .Data.Next}} data-next="/obras/{{$w.Slug}}/{{.}}"{{end}}{{with .Data.Prev}} data-prev="/obras/{{$w.Slug}}/{{.}}"{{end}}>
 <div class="bar">
   <a class="leave" href="/obras/{{$w.Slug}}" aria-label="Voltar para {{$w.Title}}">{{template "icon" "back"}}</a>
   <div><p>{{if $c.AI}}<span class="tag ai" title="Traduzido com IA"><span class="sr">Traduzido com </span>IA</span> {{end}}{{$w.Title}}</p><h1>Capítulo {{$c.Number}}{{with $c.Title}}: {{.}}{{end}}</h1></div>
@@ -21,18 +21,17 @@
 <div class="wrap narrow">
 <nav class="pager" aria-label="Capítulos">{{with .Data.Prev}}<a class="button quiet" href="/obras/{{$w.Slug}}/{{.}}">Capítulo {{.}}</a>{{end}}{{if .Data.Next}}<a class="button" href="/obras/{{$w.Slug}}/{{.Data.Next}}">Próximo: capítulo {{.Data.Next}}</a>{{else}}<a class="button quiet" href="/obras/{{$w.Slug}}">Você está em dia. Voltar à obra</a>{{end}}</nav>
 {{if or $c.GroupSlug $c.AI}}<p class="credits">{{if $c.GroupSlug}}<a class="tag" href="/grupos/{{$c.GroupSlug}}">Traduzido por {{$c.GroupName}}</a>{{end}}{{if $c.AI}}<span class="tag ai">Traduzido com IA</span>{{end}}</p>{{end}}
-<p class="center">{{if .User}}<button class="link soft" type="button" data-report hidden>Avisar erro neste capítulo</button>{{else}}<a class="soft" href="/entrar?volta={{.Path}}">Entrar para avisar um erro neste capítulo</a>{{end}}</p>
-{{if .User}}<dialog id="erro" aria-labelledby="erro-titulo"><form class="stack" action="/erro/{{$c.ID}}">
+<p class="center"><button class="link soft" type="button" data-report hidden>Avisar erro neste capítulo</button></p>
+<dialog id="erro" aria-labelledby="erro-titulo"><form class="stack" action="/erro/{{$c.ID}}">
 <h2 id="erro-titulo">Avisar erro</h2>
 <label>O que está errado<select name="tipo" required><option value="">Escolha</option><option value="faltando">Página faltando</option><option value="ordem">Páginas fora de ordem</option><option value="imagem">Imagem ruim ou que não abre</option><option value="trocado">Capítulo errado</option><option value="outro">Outro problema</option></select></label>
 <label>Página, se souber (de 1 a {{len .Data.Pages}})<input type="number" name="pagina" min="1" max="{{len .Data.Pages}}" inputmode="numeric"></label>
 <label>Detalhes<textarea name="detalhe" rows="2" maxlength="300"></textarea></label>
 <p class="result" role="status" hidden></p>
-<div class="actions"><button class="button">Enviar</button><button class="button quiet" type="button" data-close>Fechar</button></div></form></dialog>{{end}}
+<div class="actions"><button class="button">Enviar</button><button class="button quiet" type="button" data-close>Fechar</button></div></form></dialog>
 {{with .Data.Similar}}{{template "similar" .}}{{end}}
 <section class="comments" id="comentarios"><h2 data-jp="コメント">Comentários <span class="soft">{{.Data.Total}}</span></h2>
-{{if not .User}}<p><a class="button quiet" href="/entrar?volta={{.Path}}">Entrar para comentar</a></p>
-{{else if not .User.Nick}}<p>Para comentar, <a href="/conta?volta={{.Path}}">escolha um apelido</a>.</p>
+{{if not .User.Nick}}<p>Para comentar, <a href="/conta?volta={{.Path}}">escolha um apelido</a>.</p>
 {{else if .User.Muted}}<p class="soft">A moderação suspendeu seus comentários.</p>
 {{else}}<form class="stack" id="comentar" method="post" action="/comentarios/{{$c.ID}}">
 <input type="hidden" name="volta" value="{{.Path}}"><input type="hidden" name="resposta" value="">
